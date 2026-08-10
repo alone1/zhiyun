@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
  */
 
 // 公开路由（无需认证）
-const PUBLIC_ROUTES = ['/login', '/register', '/', '/about', '/projects', '/blog'];
+const PUBLIC_ROUTES = ['/login', '/register', '/', '/about'];
 
 // 管理后台路由（按角色限制）
 const ADMIN_ROUTES: Record<string, string[]> = {

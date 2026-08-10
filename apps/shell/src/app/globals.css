@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind v4: 将 dark: 变体绑定到 .night-mode 类，使手动切换生效 */
+@custom-variant dark (&:where(.night-mode, .night-mode *));
+
 /* ==========================================
    智云 Shell - 全局样式
    Tailwind CSS v4 使用 @import
@@ -24,7 +27,69 @@
   }
 }
 
+/* ==========================================
+   深色模式（手动切换）
+   ========================================== */
+html.night-mode {
+  --color-bg: #0f172a;
+  --color-text: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-border: #1e293b;
+}
+
+/* 将 CSS 变量应用到 html/body，确保背景色和文字色跟随主题切换 */
+html {
+  background-color: var(--color-bg);
+}
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
 /* 微前端子应用容器 */
 #micro-app-container {
   min-height: 100vh;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+.night-mode::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.night-mode::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* 动画 */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out;
 }

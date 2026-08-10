@@ -15,7 +15,7 @@ export default function HomePage() {
           查看项目
         </a>
         <a
-          href="/blog"
+          href="http://localhost:3001/blog"
           className="rounded-lg border border-(--color-border) px-6 py-3 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
         >
           阅读博客
