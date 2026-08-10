@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+// @ts-ignore: allow side-effect CSS import without module declaration
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
-      <body className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] antialiased">
+      <body className="min-h-screen bg-(--color-bg) text-(--color-text) antialiased">
         {/* TODO: Providers (Auth, Query, Theme) */}
         {/* TODO: Header */}
         <main>{children}</main>

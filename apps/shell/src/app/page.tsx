@@ -10,7 +10,7 @@ export default function HomePage() {
       <div className="mt-8 flex gap-4">
         <a
           href="/projects"
-          className="rounded-lg bg-(--color-primary) px-6 py-3 text-white transition-colors hover:bg-[var(--color-primary-dark)]"
+          className="rounded-lg bg-(--color-primary) px-6 py-3 text-white transition-colors hover:bg-(--color-primary-dark)"
         >
           查看项目
         </a>
