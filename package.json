@@ -7,7 +7,7 @@
     "dev:shell": "turbo dev --filter=@zhiyun/shell",
     "dev:react": "turbo dev --filter=@zhiyun/react-app",
     "dev:vue": "turbo dev --filter=@zhiyun/vue-app",
-    "dev:backend": "cd backend && poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev:backend": "cd backend && poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8800",
     "build": "turbo build",
     "build:shell": "turbo build --filter=@zhiyun/shell",
     "build:react": "turbo build --filter=@zhiyun/react-app",

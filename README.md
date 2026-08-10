@@ -17,8 +17,8 @@
 ┌──────────────────────────────────────────────┐
 │                  Nginx (:80)                  │
 ├──────────────────────────────────────────────┤
-│  /api/v1/*  →  FastAPI Backend (:8000)       │
-│  /*         →  Next.js Shell/BFF (:3000)     │
+│  /api/v1/*  →  FastAPI Backend (:8800)       │
+│  /*         →  Next.js Shell/BFF (:3300)     │
 │                  ├─ qiankun 微前端宿主        │
 │                  ├─ React 子应用 (:3001)       │
 │                  └─ Vue 子应用 (:3002)         │
@@ -79,10 +79,10 @@ cp .env.example .env         # 环境变量（编辑填写实际值）
 docker compose up -d          # PostgreSQL + Redis
 
 # 2. 启动后端
-pnpm dev:backend              # FastAPI → http://localhost:8000
+pnpm dev:backend              # FastAPI → http://localhost:8800
 
 # 3. 启动前端（新开终端）
-pnpm dev:shell                # Next.js → http://localhost:3000
+pnpm dev:shell                # Next.js → http://localhost:3300
 pnpm dev:react                # React → http://localhost:3001
 pnpm dev:vue                  # Vue → http://localhost:3002
 
@@ -169,6 +169,78 @@ pnpm format           # 格式化代码
 docker compose up -d  # 启动 PostgreSQL + Redis
 docker compose down   # 停止
 ```
+
+---
+## 📐 Git 提交规范
+
+本项目使用 [Conventional Commits](https://www.conventionalcommits.org/) 规范，通过 `commitlint` + `husky` 自动校验。
+
+### 提交格式
+
+```
+<type>(<scope>): <subject>
+
+[body]
+
+[footer]
+```
+
+- **type**: 提交类型（必填，见下表）
+- **scope**: 影响范围（可选，如 `shell`、`backend`、`react-app`）
+- **subject**: 简短描述（必填，不超过 72 字符，中文句尾不加标点）
+- **body**: 详细描述（可选，说明改动原因和上下文）
+- **footer**: 关联 Issue 或 Breaking Change（可选）
+
+### 类型说明与示例
+
+| 类型 | 说明 | 示例 |
+| ---- | ---- | ---- |
+| `feat` | 新功能 | `feat(shell): 新增用户登录页面` |
+| `fix` | 修复 Bug | `fix(backend): 修复 JWT token 过期判断错误` |
+| `docs` | 文档变更 | `docs: 更新 API 接口文档` |
+| `style` | 代码格式（不影响逻辑） | `style(react-app): 统一缩进为 2 空格` |
+| `refactor` | 重构（非功能变更） | `refactor(backend): 抽取公共权限校验中间件` |
+| `perf` | 性能优化 | `perf(shell): 首页图片改为 WebP 懒加载` |
+| `test` | 测试相关 | `test(vue-app): 补充数据可视化组件单元测试` |
+| `chore` | 构建/工具/依赖 | `chore: 升级 Turbo 到 v2.4` |
+| `ci` | CI/CD 相关 | `ci: 新增 PR 自动预览部署流水线` |
+| `revert` | 回滚提交 | `revert: 回滚 feat(shell): 新增用户登录页面` |
+
+### 完整提交示例
+
+```bash
+# 新功能
+git commit -m "feat(shell): 新增暗色模式切换开关
+
+使用 CSS 变量实现主题切换，支持跟随系统偏好和手动切换两种模式"
+
+# Bug 修复
+git commit -m "fix(backend): 修复上传文件大小限制失效
+
+原因是 nginx 反向代理未同步 client_max_body_size 配置"
+
+# 重构
+git commit -m "refactor(react-app): 将状态管理从 Context 迁移到 Zustand
+
+提升渲染性能，减少不必要的组件重渲染"
+
+# 回滚
+git commit -m "revert: 回滚 feat(shell): 新增用户登录页面
+
+该提交导致 Cypress E2E 测试失败，回滚后重新实现"
+
+# Breaking Change（破坏性变更需在 footer 标注）
+git commit -m "feat(backend)!: 重构用户表结构，支持多租户
+
+BREAKING CHANGE: users 表新增 tenant_id 字段，
+所有 API 请求需携带 X-Tenant-ID 请求头"
+```
+
+### 校验规则
+
+提交类型必须为以下之一，否则会被 husky `commit-msg` 钩子拒绝：
+
+`feat` · `fix` · `docs` · `style` · `refactor` · `perf` · `test` · `chore` · `ci` · `revert`
 
 ---
 
