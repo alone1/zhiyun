@@ -1,0 +1,16 @@
+{
+  "name": "@zhiyun/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "共享 ESLint 配置",
+  "main": "./base.js",
+  "exports": {
+    "./base": "./base.js",
+    "./react": "./react.js",
+    "./vue": "./vue.js",
+    "./next": "./next.js"
+  },
+  "peerDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

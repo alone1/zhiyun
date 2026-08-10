@@ -1,0 +1,15 @@
+{
+  "name": "@zhiyun/shared-utils",
+  "version": "0.1.0",
+  "private": true,
+  "description": "共享工具函数与常量",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

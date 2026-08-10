@@ -1,0 +1,41 @@
+{
+  "name": "zhiyun",
+  "private": true,
+  "description": "智云 - 全栈个人作品集网站，基于 Next.js 15 + React 19 + Vue 3 + FastAPI",
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:shell": "turbo dev --filter=@zhiyun/shell",
+    "dev:react": "turbo dev --filter=@zhiyun/react-app",
+    "dev:vue": "turbo dev --filter=@zhiyun/vue-app",
+    "dev:backend": "cd backend && poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "build": "turbo build",
+    "build:shell": "turbo build --filter=@zhiyun/shell",
+    "build:react": "turbo build --filter=@zhiyun/react-app",
+    "build:vue": "turbo build --filter=@zhiyun/vue-app",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "clean": "turbo clean",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.6.0",
+    "@commitlint/config-conventional": "^19.6.0",
+    "husky": "^9.1.0",
+    "lint-staged": "^15.3.0",
+    "prettier": "^3.4.0",
+    "turbo": "^2.3.0",
+    "typescript": "^5.8.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": ["eslint --fix", "prettier --write"],
+    "*.{json,md,css}": ["prettier --write"]
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "packageManager": "pnpm@10.0.0"
+}

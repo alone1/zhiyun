@@ -1,0 +1,33 @@
+{
+  "name": "@zhiyun/vue-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "智云 Vue 子应用 - 交互演示 / 数据可视化 / 创意展示",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3002",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "typecheck": "vue-tsc --noEmit",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@tanstack/vue-query": "^5.60.0",
+    "echarts": "^5.5.0",
+    "gsap": "^3.12.0",
+    "pinia": "^2.3.0",
+    "three": "^0.172.0",
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "@zhiyun/eslint-config": "workspace:*",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.8.0",
+    "vite": "^8.0.0",
+    "vue-tsc": "^2.2.0"
+  }
+}

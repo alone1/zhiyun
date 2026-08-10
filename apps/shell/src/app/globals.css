@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* ==========================================
+   智云 Shell - 全局样式
+   Tailwind CSS v4 使用 @import
+   ========================================== */
+
+/* 自定义 CSS 变量 */
+:root {
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-bg: #ffffff;
+  --color-text: #111827;
+  --color-muted: #6b7280;
+  --color-border: #e5e7eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f172a;
+    --color-text: #f1f5f9;
+    --color-muted: #94a3b8;
+    --color-border: #1e293b;
+  }
+}
+
+/* 微前端子应用容器 */
+#micro-app-container {
+  min-height: 100vh;
+}
