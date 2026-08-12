@@ -14,17 +14,22 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.api.v1.router import api_v1_router
-
+from app.core.database import get_db
+from app.core.redis import get_redis
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时
     # TODO: Phase 2 - 初始化数据库连接池、Redis 连接
+    await get_db()  # 确保数据库连接可用
+    await get_redis()  # 确保 Redis 连接可用
     print(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} 启动中...")
     yield
     # 关闭时
     # TODO: Phase 2 - 关闭数据库连接池、Redis 连接
+    await get_db().close()  # 关闭数据库连接
+    await get_redis().close()  # 关闭 Redis 连接
     print("👋 服务关闭")
 
 
