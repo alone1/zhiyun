@@ -1,0 +1,32 @@
+# 注意：Docker ≥29 的 .dockerignore 语义——不带斜杠的模式只匹配根层级，
+# 嵌套路径必须用 **/ 前缀（**/node_modules 匹配任意深度）
+
+# --- VCS ---
+.git
+
+# --- 依赖（任意深度匹配） ---
+**/node_modules
+**/.pnpm-store
+
+# --- 构建产物 / 缓存 ---
+**/dist
+**/.next
+**/.turbo
+**/.vite
+**/*.tsbuildinfo
+**/coverage
+
+# --- Python 后端不进 react-app 镜像 ---
+/backend
+
+# --- 密钥 / 本地环境 ---
+**/.env
+**/.env.local
+**/.env.*.local
+
+# --- 日志 / 编辑器 / 系统噪音 ---
+**/*.log
+**/.vscode
+**/.idea
+**/.DS_Store
+**/Thumbs.db

@@ -40,6 +40,30 @@ services:
       timeout: 5s
       retries: 5
 
+  # ==================== React 子应用 (Docker dev, HMR) ====================
+  # 启动: docker compose --profile dev up -d react-app
+  # 前提: FastAPI 后端跑在宿主机 8800（通过 host.docker.internal 访问）
+  react-app:
+    build:
+      context: .
+      dockerfile: apps/react-app/Dockerfile
+      target: dev
+    profiles: ["dev"]
+    container_name: zhiyun-react-app
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3001:3001"
+    environment:
+      VITE_API_BASE_URL: http://host.docker.internal:8800/api/v1
+    volumes:
+      - .:/app                    # 绑定宿主机源码 → 容器内 HMR
+      # 匿名卷遮蔽宿主机 node_modules：Windows 的 pnpm 符号链接/junction 与
+      # Linux 原生二进制（esbuild/rollup musl）不兼容，必须用镜像内装的 Linux 依赖
+      - /app/node_modules
+      - /app/apps/react-app/node_modules
+      - /app/packages/eslint-config/node_modules
+
   # ==================== Nginx (开发环境可选) ====================
   # nginx:
   #   image: nginx:1.26-alpine

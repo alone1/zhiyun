@@ -1,0 +1,4 @@
+# Docker/nginx 产物在 Windows 检出时必须保持 LF：
+# CRLF 会破坏 nginx 模板解析与 shell 入口脚本
+apps/react-app/Dockerfile text eol=lf
+apps/react-app/docker/nginx.conf text eol=lf

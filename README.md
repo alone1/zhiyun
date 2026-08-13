@@ -51,7 +51,7 @@
 
 ### 前置要求
 
-- **Node.js** >= 20
+- **Node.js** >= 22（可用 `nvm use` 按 [.nvmrc](.nvmrc) 自动切换）
 - **pnpm** >= 10 (`npm i -g pnpm`)
 - **Python** >= 3.12
 - **Poetry** (可选，`pip install poetry`)
@@ -168,7 +168,48 @@ pnpm format           # 格式化代码
 # Docker
 docker compose up -d  # 启动 PostgreSQL + Redis
 docker compose down   # 停止
+
+# React 子应用容器
+docker compose --profile dev up -d --build react-app  # 容器化开发（HMR，见下方章节）
+docker build -f apps/react-app/Dockerfile -t zhiyun-react-app:prod .  # 生产镜像
 ```
+
+---
+
+## 🐳 React 子应用容器化（版本锁定）
+
+`apps/react-app/Dockerfile` 为多阶段构建（base → deps → build → dev / prod），对 Node 与依赖做三层锁定：
+
+| 锁定项 | 机制 | 效果 |
+| ------ | ---- | ---- |
+| Node 版本 | `node:22-alpine` 基础镜像 + `engines` + [.nvmrc](.nvmrc) | 镜像/本地/CI 三端一致 |
+| pnpm 版本 | 镜像内精确安装 `pnpm@10.0.0`（不用已废弃的 corepack） | 与根 `packageManager` 字段一致 |
+| 依赖版本 | `pnpm install --frozen-lockfile` 对照已提交的 `pnpm-lock.yaml` | 锁文件漂移时构建**硬失败**（`ERR_PNPM_OUTDATED_LOCKFILE`） |
+
+> **注意**：构建 context 必须是仓库根（react-app 依赖 `@zhiyun/eslint-config` workspace 包）；新增 workspace 成员时需在 Dockerfile 的 deps 阶段补一行 `COPY`。
+
+### 开发容器（dev target）
+
+```bash
+docker compose --profile dev up -d --build react-app
+# Vite HMR → http://localhost:3001，API 走宿主机 FastAPI (:8800)
+```
+
+- 源码 bind mount 进容器，改动即时热更新；匿名卷遮蔽宿主 node_modules（Windows 符号链接与 Linux 二进制不兼容）
+- 与本地 `pnpm dev:react` **二选一**（同占 3001 端口）
+- 依赖变更后刷新匿名卷：`docker compose --profile dev rm -sv react-app && docker compose --profile dev up -d --build react-app`（不要 `down -v`，会连带删除 postgres/redis 数据卷）
+
+### 生产镜像（prod target）
+
+```bash
+docker build -f apps/react-app/Dockerfile -t zhiyun-react-app:prod .
+docker run -d -p 8080:80 \
+  -e API_PROXY_PASS=http://host.docker.internal:8800 \
+  zhiyun-react-app:prod
+```
+
+- nginx 托管 `/react-app/` 下的 UMD 产物（含 qiankun 跨域头 + no-cache），并将 `/api/v1` 反代到 `API_PROXY_PASS`（默认 `http://backend:8800`，运行时覆盖）
+- 健康检查：`curl http://localhost:8080/healthz` → `ok`
 
 ---
 ## 📐 Git 提交规范
