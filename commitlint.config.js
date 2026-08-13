@@ -1,5 +1,5 @@
 /** @type {import('@commitlint/types').UserConfig} */
-export default {
+module.exports = {
   // 继承官方通用约定式提交预设规则
   extends: ["@commitlint/config-conventional"],
   
