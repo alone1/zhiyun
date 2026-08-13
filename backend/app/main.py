@@ -1,11 +1,5 @@
 """
 智云 (ZhiYun) FastAPI 应用入口
-
-TODO: Phase 2 - 实现完整功能
-- 数据库连接管理
-- CORS 中间件
-- 路由注册
-- 异常处理
 """
 from contextlib import asynccontextmanager
 
@@ -14,23 +8,26 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.api.v1.router import api_v1_router
-from app.core.database import get_db
-from app.core.redis import get_redis
+from app.core.database import engine
+from app.core.redis import get_redis, redis_client
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
-    # 启动时
-    # TODO: Phase 2 - 初始化数据库连接池、Redis 连接
-    await get_db()  # 确保数据库连接可用
-    await get_redis()  # 确保 Redis 连接可用
-    print(f"🚀 {settings.APP_NAME} v{settings.APP_VERSION} 启动中...")
+    # ── 启动时 ──
+    # 预热数据库连接池
+    async with engine.connect() as conn:
+        await conn.close()
+    # 预热 Redis 连接
+    await get_redis()
+    print(f"{settings.APP_NAME} v{settings.APP_VERSION} 启动中...")
     yield
-    # 关闭时
-    # TODO: Phase 2 - 关闭数据库连接池、Redis 连接
-    await get_db().close()  # 关闭数据库连接
-    await get_redis().close()  # 关闭 Redis 连接
-    print("👋 服务关闭")
+    # ── 关闭时 ──
+    await engine.dispose()
+    if redis_client is not None:
+        await redis_client.close()
+    print("服务关闭")
 
 
 app = FastAPI(

@@ -1,13 +1,13 @@
 """
 安全模块：JWT Token 生成与验证、密码哈希
 
-TODO: Phase 2 - 实现完整的双Token认证逻辑
-- create_access_token()
-- create_refresh_token()
-- verify_token()
+- create_access_token() / create_refresh_token()
+- decode_token()
 - hash_password() / verify_password()
 - Token 轮换与复用检测
 """
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 
@@ -73,3 +73,26 @@ def decode_token(token: str) -> Optional[Dict[str, Any]]:
         return payload
     except jwt.JWTError:
         return None
+
+
+def create_refresh_token() -> str:
+    """
+    创建不透明 Refresh Token（随机字符串）
+
+    Returns:
+        hex 编码的随机字符串（长度 = REFRESH_TOKEN_BYTES * 2）
+    """
+    return secrets.token_hex(settings.REFRESH_TOKEN_BYTES)
+
+
+def hash_token(token: str) -> str:
+    """
+    对 token 进行 SHA256 哈希（用于 Redis 安全存储）
+
+    Args:
+        token: 原始 token 字符串
+
+    Returns:
+        SHA256 十六进制哈希值
+    """
+    return hashlib.sha256(token.encode()).hexdigest()
