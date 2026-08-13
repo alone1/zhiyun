@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getArchiveByYear, posts, getCategoryName } from '../data/posts';
+import { Icon } from '../components/ui/Icon';
 
 export default function ArchivePage() {
   const archive = getArchiveByYear();
@@ -105,18 +106,7 @@ export default function ArchivePage() {
           to="/blog"
           className="inline-flex items-center gap-2 text-sm text-(--color-primary) hover:underline"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          <Icon name="chevron-left" className="w-4 h-4" />
           返回博客首页
         </Link>
       </div>

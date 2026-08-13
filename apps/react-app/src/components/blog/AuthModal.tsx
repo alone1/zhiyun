@@ -5,6 +5,7 @@ import { isValidEmail, isValidPhone, isValidPassword } from '../../utils/validat
 import { useAuthStore } from '../../stores/authStore';
 import { ApiError } from '../../api/http';
 import { notifyError } from '../ui/Notification';
+import { Icon } from '../ui/Icon';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -337,19 +338,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               className="absolute top-4 right-4 p-1 rounded-lg text-(--color-muted) hover:text-(--color-text) transition-colors"
               aria-label="关闭"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-5 h-5"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <Icon name="x" className="w-5 h-5" />
             </button>
 
             {/* tab 切换 */}

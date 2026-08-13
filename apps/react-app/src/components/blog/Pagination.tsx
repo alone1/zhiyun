@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
+import { Icon } from '../ui/Icon';
 
 interface PaginationProps {
   currentPage: number;
@@ -38,33 +39,11 @@ export default function Pagination({ currentPage, totalPages }: PaginationProps)
           to={buildPageUrl(currentPage - 1)}
           className="px-3 py-2 rounded-lg text-sm text-(--color-muted) hover:text-(--color-text) hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          <Icon name="chevron-left" className="w-4 h-4" />
         </Link>
       ) : (
         <span className="px-3 py-2 rounded-lg text-sm text-(--color-border)">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
+          <Icon name="chevron-left" className="w-4 h-4" />
         </span>
       )}
 
@@ -95,33 +74,11 @@ export default function Pagination({ currentPage, totalPages }: PaginationProps)
           to={buildPageUrl(currentPage + 1)}
           className="px-3 py-2 rounded-lg text-sm text-(--color-muted) hover:text-(--color-text) hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+          <Icon name="chevron-right" className="w-4 h-4" />
         </Link>
       ) : (
         <span className="px-3 py-2 rounded-lg text-sm text-(--color-border)">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+          <Icon name="chevron-right" className="w-4 h-4" />
         </span>
       )}
     </nav>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../ui/Icon';
 
 /**
  * 返回顶部浮动按钮
@@ -27,18 +28,7 @@ export default function BackToTop() {
       aria-label="返回顶部"
       title="返回顶部"
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="w-4 h-4"
-      >
-        <polyline points="18 15 12 9 6 15" />
-      </svg>
+      <Icon name="chevron-up" strokeWidth={2.5} className="w-4 h-4" />
     </button>
   );
 }
