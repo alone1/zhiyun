@@ -9,6 +9,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { useAuthStore } from './stores/authStore';
 import './styles/globals.css';
 
 // 判断是否在 qiankun 环境中运行
@@ -18,9 +19,10 @@ let root: ReactDOM.Root | null = null;
 
 function render(props: any = {}) {
   const { container } = props;
-  const dom = container
-    ? container.querySelector('#root')
-    : document.getElementById('root');
+  const dom = container ? container.querySelector('#root') : document.getElementById('root');
+
+  // 启动时用 refresh token 恢复会话（幂等，fire-and-forget，不阻塞首屏）
+  void useAuthStore.getState().restore();
 
   root = ReactDOM.createRoot(dom!);
   root.render(

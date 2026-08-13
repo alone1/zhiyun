@@ -20,6 +20,7 @@ from app.schemas.auth import (
     LogoutRequest,
     MessageResponse,
 )
+from app.schemas.common import ApiResponse
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -29,7 +30,7 @@ router = APIRouter(prefix="/auth", tags=["认证"])
 
 @router.post(
     "/register",
-    response_model=RegisterResponse,
+    response_model=ApiResponse[RegisterResponse],
     status_code=status.HTTP_201_CREATED,
     summary="用户注册",
 )
@@ -53,7 +54,11 @@ async def register(
             phone=body.phone,
             email=body.email,
         )
-        return user
+        return ApiResponse[RegisterResponse](
+            code=200,
+            message="注册成功",
+            data=RegisterResponse.model_validate(user),
+        )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -65,7 +70,7 @@ async def register(
 
 @router.post(
     "/login",
-    response_model=TokenResponse,
+    response_model=ApiResponse[TokenResponse],
     summary="用户登录",
 )
 async def login(
@@ -84,7 +89,11 @@ async def login(
             user_name=body.user_name,
             password=body.password,
         )
-        return result
+        return ApiResponse[TokenResponse](
+            code=200,
+            message="登录成功",
+            data=TokenResponse.model_validate(result),
+        )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -96,7 +105,7 @@ async def login(
 
 @router.post(
     "/refresh",
-    response_model=TokenResponse,
+    response_model=ApiResponse[TokenResponse],
     summary="刷新 Token",
 )
 async def refresh(
@@ -112,7 +121,11 @@ async def refresh(
     """
     try:
         result = await auth_service.refresh_tokens(body.refresh_token)
-        return result
+        return ApiResponse[TokenResponse](
+            code=200,
+            message="Token 刷新成功",
+            data=TokenResponse.model_validate(result),
+        )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -124,7 +137,7 @@ async def refresh(
 
 @router.post(
     "/logout",
-    response_model=MessageResponse,
+    response_model=ApiResponse[MessageResponse],
     summary="用户登出",
 )
 async def logout(body: LogoutRequest):
@@ -134,4 +147,8 @@ async def logout(body: LogoutRequest):
     - **refresh_token**: 要撤销的 refresh token
     """
     await auth_service.revoke_token(body.refresh_token)
-    return MessageResponse(message="已成功登出")
+    return ApiResponse[MessageResponse](
+        code=200,
+        message="已成功登出",
+        data=MessageResponse(message="已成功登出"),
+    )

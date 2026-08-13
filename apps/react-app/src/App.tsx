@@ -3,6 +3,7 @@ import BlogLayout from './pages/BlogLayout';
 import BlogListPage from './pages/BlogListPage';
 import PostPage from './pages/PostPage';
 import ArchivePage from './pages/ArchivePage';
+import { NotificationHost } from './components/ui/Notification';
 
 interface AppProps {
   globalState?: any;
@@ -26,9 +27,7 @@ function HomePage() {
       </header>
       <div>
         <h1 className="text-3xl font-bold">React 子应用</h1>
-        <p className="mt-4 text-gray-500">
-          作品集 / 博客 / 管理后台 — 由 React 19 + Vite 驱动
-        </p>
+        <p className="mt-4 text-gray-500">作品集 / 博客 / 管理后台 — 由 React 19 + Vite 驱动</p>
       </div>
     </div>
   );
@@ -77,6 +76,9 @@ export default function App({ globalState }: AppProps) {
         {/* 404 */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+
+      {/* 全局消息通知（Portal 渲染，覆盖所有路由） */}
+      <NotificationHost />
     </div>
   );
 }
