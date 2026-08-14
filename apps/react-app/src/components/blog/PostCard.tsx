@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import type { BlogPost } from '../../data/posts';
-import { getCategoryName } from '../../data/posts';
+import type { BlogPost } from '../../types/blog';
 
 /**
  * 博客文章卡片组件
@@ -48,12 +47,21 @@ export default function PostCard({ post }: { post: BlogPost }) {
 
           {/* 分类标签 */}
           <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium bg-(--color-primary) text-white shadow-sm">
-            {getCategoryName(post.category)}
+            {post.categoryName ?? post.category}
           </span>
 
-          {post.featured && (
-            <span className="absolute top-3 right-3 px-2 py-1 rounded text-xs font-medium bg-yellow-400 text-yellow-900">
-              精选
+          {(post.featured || post.visibility === 'private') && (
+            <span className="absolute top-3 right-3 flex gap-1">
+              {post.featured && (
+                <span className="px-2 py-1 rounded text-xs font-medium bg-yellow-400 text-yellow-900">
+                  精选
+                </span>
+              )}
+              {post.visibility === 'private' && (
+                <span className="px-2 py-1 rounded text-xs font-medium bg-gray-600 text-white">
+                  私密
+                </span>
+              )}
             </span>
           )}
         </div>

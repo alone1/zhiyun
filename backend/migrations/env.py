@@ -12,6 +12,7 @@ from app.models.base import BaseModel
 
 # ── 导入所有 ORM 模型（确保 metadata 包含全部表） ──
 import app.models.user  # noqa: F401
+import app.models.blog  # noqa: F401
 
 # Alembic Config 对象
 config = context.config

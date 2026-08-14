@@ -1,16 +1,36 @@
 import { Link } from 'react-router-dom';
-import { categories, tags, posts } from '../../data/posts';
 import { Icon } from '../ui/Icon';
+import type { BlogMeta } from '../../types/blog';
 
 /**
- * 博客侧边栏组件
+ * 博客侧边栏组件（展示组件，数据由父级传入的 meta 驱动）
+ *
+ * 分类/标签的名称、颜色与实时计数均来自后端元信息接口；
+ * meta 为空时渲染骨架屏。
  */
-export default function Sidebar() {
-  const recentPosts = [...posts]
-    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-    .slice(0, 5);
+export default function Sidebar({ meta }: { meta: BlogMeta | null }) {
+  // meta 未加载：骨架屏
+  if (!meta) {
+    return (
+      <aside className="space-y-8">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-(--color-border) p-5 animate-pulse"
+          >
+            <div className="h-4 w-20 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, j) => (
+                <div key={j} className="h-8 bg-gray-100 dark:bg-gray-800 rounded" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </aside>
+    );
+  }
 
-  const sortedTags = [...tags].sort((a, b) => b.count - a.count);
+  const sortedTags = meta.tags; // 后端已按计数倒序返回
   const maxCount = sortedTags[0]?.count ?? 1;
 
   return (
@@ -39,7 +59,7 @@ export default function Sidebar() {
           文章分类
         </h3>
         <ul className="space-y-1">
-          {categories.map((cat) => (
+          {meta.categories.map((cat) => (
             <li key={cat.slug}>
               <Link
                 to={`/blog?category=${cat.slug}`}
@@ -48,7 +68,7 @@ export default function Sidebar() {
                 <span className="flex items-center gap-2.5">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.color }}
+                    style={{ backgroundColor: cat.color ?? 'var(--color-border)' }}
                   />
                   <span className="text-(--color-text) group-hover:text-(--color-primary) transition-colors">
                     {cat.name}
@@ -75,7 +95,9 @@ export default function Sidebar() {
               <Link
                 key={tag.slug}
                 to={`/blog?tag=${tag.slug}`}
-                className="px-3 py-1 rounded-lg text-(--color-muted) bg-gray-100 dark:bg-gray-800 hover:text-(--color-primary) hover:bg-(--color-primary)/10 transition-all"
+                className={`px-3 py-1 rounded-lg text-(--color-muted) bg-gray-100 dark:bg-gray-800 hover:text-(--color-primary) hover:bg-(--color-primary)/10 transition-all ${
+                  tag.count === 0 ? 'opacity-40' : ''
+                }`}
                 style={{ fontSize: `${size}rem` }}
               >
                 {tag.name}
@@ -91,7 +113,7 @@ export default function Sidebar() {
           最新文章
         </h3>
         <ul className="space-y-3">
-          {recentPosts.map((post) => (
+          {meta.recentPosts.map((post) => (
             <li key={post.slug}>
               <Link to={`/blog/${post.slug}`} className="group flex gap-3">
                 <div className="shrink-0 w-16 h-12 rounded-lg bg-(--color-primary)/50 from-(--color-primary)/10 to-(--color-primary)/5 flex items-center justify-center overflow-hidden">

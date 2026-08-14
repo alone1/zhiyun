@@ -53,8 +53,14 @@ export class ApiError extends Error {
 }
 
 export interface ApiRequestInit extends Omit<RequestInit, 'headers'> {
-  /** 是否携带 Authorization 头，并在 401 时走刷新重试 */
-  auth?: boolean;
+  /**
+   * 认证模式：
+   * - true：必须携带 Authorization 头，401 时走单飞刷新重试（登录态接口）
+   * - 'optional'：有 token 才携带；401 时刷新失败则退化为匿名重试（公开接口，
+   *   登录态用于私密内容可见性，过期 token 不影响公开内容展示）
+   * - false（默认）：不携带
+   */
+  auth?: boolean | 'optional';
   headers?: Record<string, string>;
   /** 内部标记：刷新后的重试请求，防止无限循环 */
   _retried?: boolean;
@@ -114,13 +120,21 @@ function requestInterceptor(
   init: ApiRequestInit,
 ): { url: string; init: RequestInit } {
   const { auth = false, headers, _retried, ...rest } = init;
+  // 无 token 时不拼 Authorization（避免发出 `Bearer null`）
+  const token = getAccessToken();
+  const authHeader: Record<string, string> =
+    auth === true || (auth === 'optional' && token)
+      ? { Authorization: `Bearer ${token}` }
+      : {};
   return {
     url: `${API_BASE}${path}`,
     init: {
       ...rest,
       headers: {
-        'Content-Type': 'application/json',
-        ...(auth ? { Authorization: `Bearer ${getAccessToken()}` } : {}),
+        // 仅带 body 的请求设置 Content-Type：application/json 不属于 CORS 安全头，
+        // 无 body 的 GET 也设置会触发跨域 OPTIONS 预检，造成多余请求
+        ...(rest.body != null ? { 'Content-Type': 'application/json' } : {}),
+        ...authHeader,
         ...headers,
       },
     },
@@ -147,7 +161,7 @@ async function responseInterceptor<T>(
   init: ApiRequestInit,
   dataSchema?: z.ZodType<T>,
 ): Promise<T> {
-  if (res.status === 401 && init.auth && !init._retried) {
+  if (res.status === 401 && init.auth === true && !init._retried) {
     // 单飞：并发 401 全部 await 同一个 refresh promise
     refreshPromise ??= refreshTokens().finally(() => {
       refreshPromise = null;
@@ -155,6 +169,19 @@ async function responseInterceptor<T>(
     const ok = await refreshPromise;
     if (!ok) throw new ApiError(401, '登录已过期，请重新登录');
     return apiFetch<T>(path, { ...init, _retried: true }, dataSchema);
+  }
+
+  if (res.status === 401 && init.auth === 'optional' && !init._retried) {
+    // 公开接口 + 过期 token：尝试刷新一次，失败则退化为匿名重试（公开内容仍可展示）
+    refreshPromise ??= refreshTokens().finally(() => {
+      refreshPromise = null;
+    });
+    const ok = await refreshPromise;
+    if (ok) {
+      return apiFetch<T>(path, { ...init, auth: true, _retried: true }, dataSchema);
+    }
+    // 注：refreshTokens 内部已清 token 并触发登出回调，这里静默退化为匿名
+    return apiFetch<T>(path, { ...init, auth: false }, dataSchema);
   }
 
   if (!res.ok) throw await parseError(res);

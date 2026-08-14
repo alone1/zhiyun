@@ -27,6 +27,7 @@ httpx = "^0.28.0"
 
 [tool.poetry.scripts]
 dev = "uvicorn app.main:app --reload --host 0.0.0.0 --port 8800"
+seed-blog = "scripts.seed_blog:run"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

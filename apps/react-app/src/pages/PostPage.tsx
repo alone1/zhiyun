@@ -1,29 +1,90 @@
 /**
  * 博客文章详情页
+ *
+ * 数据来自后端详情接口（含相关推荐），带登录态时使用 optional 认证：
+ * - 公开文章所有人可看；私密文章仅作者/管理员可看（403 展示无权提示）
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { getPostBySlug, getRelatedPosts, getCategoryName } from '../data/posts';
 import PostCard from '../components/blog/PostCard';
 import CommentSection from '../components/blog/CommentSection';
+import { Icon } from '../components/ui/Icon';
+import { notifyError } from '../components/ui/Notification';
+import { fetchBlogPost, toBlogPost } from '../api/blog';
+import { ApiError } from '../api/http';
+import type { BlogPost } from '../types/blog';
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'ok'; post: BlogPost; relatedPosts: BlogPost[] }
+  | { status: 'notfound' }
+  | { status: 'forbidden' }
+  | { status: 'error'; message: string };
 
 export default function PostPage() {
   const { slug } = useParams<{ slug: string }>();
-  const post = getPostBySlug(slug!);
+  const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (post) {
-      document.title = `${post.title} | 智云博客`;
-    } else {
-      document.title = '文章未找到 | 智云博客';
-    }
-  }, [post]);
+    if (!slug) return;
+    let cancelled = false;
+    setState({ status: 'loading' });
+
+    fetchBlogPost(slug)
+      .then((detail) => {
+        if (cancelled) return;
+        setState({
+          status: 'ok',
+          post: { ...toBlogPost(detail), content: detail.content },
+          relatedPosts: detail.related_posts.map(toBlogPost),
+        });
+        document.title = `${detail.title} | 智云博客`;
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.status === 404) {
+          setState({ status: 'notfound' });
+          document.title = '文章未找到 | 智云博客';
+          return;
+        }
+        if (e instanceof ApiError && e.status === 403) {
+          setState({ status: 'forbidden' });
+          document.title = '无权查看 | 智云博客';
+          return;
+        }
+        const message = e instanceof Error ? e.message : '加载失败';
+        setState({ status: 'error', message });
+        notifyError(message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, reloadKey]);
+
+  // 加载中：骨架屏
+  if (state.status === 'loading') {
+    return (
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12 animate-pulse">
+        <div className="h-4 w-32 bg-gray-200 dark:bg-gray-700 rounded mb-8" />
+        <div className="h-9 w-3/4 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+        <div className="h-4 w-1/2 bg-gray-200 dark:bg-gray-700 rounded mb-10" />
+        <div className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-xl mb-10" />
+        <div className="space-y-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-4 bg-gray-100 dark:bg-gray-800 rounded" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   // 文章不存在
-  if (!post) {
+  if (state.status === 'notfound') {
     return (
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-20 text-center">
         <h1 className="text-3xl font-bold text-(--color-text) mb-4">文章未找到</h1>
@@ -38,7 +99,52 @@ export default function PostPage() {
     );
   }
 
-  const relatedPosts = getRelatedPosts(slug!);
+  // 私密文章无权查看
+  if (state.status === 'forbidden') {
+    return (
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-20 text-center">
+        <Icon
+          name="alert-triangle"
+          strokeWidth={1.5}
+          className="w-16 h-16 mx-auto text-(--color-muted) mb-4"
+        />
+        <h1 className="text-3xl font-bold text-(--color-text) mb-4">无权查看该文章</h1>
+        <p className="text-(--color-muted) mb-8">
+          该文章为私密内容，仅作者本人可见。如需查看，请使用作者账号登录。
+        </p>
+        <Link
+          to="/blog"
+          className="inline-block px-6 py-3 rounded-lg bg-(--color-primary) text-white hover:bg-(--color-primary-dark) transition-colors"
+        >
+          返回博客首页
+        </Link>
+      </div>
+    );
+  }
+
+  // 加载失败
+  if (state.status === 'error') {
+    return (
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-20 text-center">
+        <Icon
+          name="alert-circle"
+          strokeWidth={1.5}
+          className="w-16 h-16 mx-auto text-(--color-border) mb-4"
+        />
+        <h1 className="text-3xl font-bold text-(--color-text) mb-4">加载失败</h1>
+        <p className="text-(--color-muted) mb-8">{state.message}</p>
+        <button
+          type="button"
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="inline-block px-6 py-3 rounded-lg bg-(--color-primary) text-white hover:bg-(--color-primary-dark) transition-colors"
+        >
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  const { post, relatedPosts } = state;
   const formattedDate = new Date(post.publishedAt).toLocaleDateString('zh-CN', {
     year: 'numeric',
     month: 'long',
@@ -63,7 +169,7 @@ export default function PostPage() {
           to={`/blog?category=${post.category}`}
           className="inline-block px-3 py-1 rounded-full text-xs font-medium bg-(--color-primary)/10 text-(--color-primary) hover:bg-(--color-primary)/20 transition-colors mb-4"
         >
-          {getCategoryName(post.category)}
+          {post.categoryName ?? post.category}
         </Link>
 
         {/* 标题 */}

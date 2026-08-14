@@ -14,3 +14,4 @@
 | [2026-08-13-统一响应信封与前端拦截器.md](2026-08-13-统一响应信封与前端拦截器.md) | 统一响应信封 `{code, message, data}` + 前端 fetch 拦截器 + zod 校验 |
 | [2026-08-13-SVG图标统一lucide-react.md](2026-08-13-SVG图标统一lucide-react.md) | 内联 SVG 图标统一为 lucide-react 共享 Icon 组件 |
 | [2026-08-13-react-app多阶段Dockerfile.md](2026-08-13-react-app多阶段Dockerfile.md) | react-app Node 版本与依赖锁定：多阶段 Dockerfile + 项目层锁定 |
+| [2026-08-14-博客数据入库与查询接口.md](2026-08-14-博客数据入库与查询接口.md) | 博客数据入库 PG + 分页/详情接口 + 用户权限（公开/私密）+ 管理端预留设计，前端切换为接口数据 |

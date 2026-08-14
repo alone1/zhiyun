@@ -1,0 +1,319 @@
+{
+  "categories": [
+    {
+      "slug": "frontend",
+      "name": "前端开发",
+      "color": "#2563eb",
+      "description": null
+    },
+    {
+      "slug": "backend",
+      "name": "后端开发",
+      "color": "#059669",
+      "description": null
+    },
+    {
+      "slug": "devops",
+      "name": "DevOps",
+      "color": "#d97706",
+      "description": null
+    },
+    {
+      "slug": "python",
+      "name": "Python",
+      "color": "#7c3aed",
+      "description": null
+    },
+    {
+      "slug": "javascript",
+      "name": "JavaScript",
+      "color": "#dc2626",
+      "description": null
+    },
+    {
+      "slug": "design",
+      "name": "设计随笔",
+      "color": "#db2777",
+      "description": null
+    },
+    {
+      "slug": "life",
+      "name": "生活杂谈",
+      "color": "#0891b2",
+      "description": null
+    }
+  ],
+  "tags": [
+    {
+      "slug": "react",
+      "name": "React",
+      "color": null
+    },
+    {
+      "slug": "vue",
+      "name": "Vue",
+      "color": null
+    },
+    {
+      "slug": "nextjs",
+      "name": "Next.js",
+      "color": null
+    },
+    {
+      "slug": "typescript",
+      "name": "TypeScript",
+      "color": null
+    },
+    {
+      "slug": "fastapi",
+      "name": "FastAPI",
+      "color": null
+    },
+    {
+      "slug": "docker",
+      "name": "Docker",
+      "color": null
+    },
+    {
+      "slug": "css",
+      "name": "CSS",
+      "color": null
+    },
+    {
+      "slug": "tailwind",
+      "name": "Tailwind",
+      "color": null
+    },
+    {
+      "slug": "nodejs",
+      "name": "Node.js",
+      "color": null
+    },
+    {
+      "slug": "python",
+      "name": "Python",
+      "color": null
+    },
+    {
+      "slug": "git",
+      "name": "Git",
+      "color": null
+    },
+    {
+      "slug": "ci-cd",
+      "name": "CI/CD",
+      "color": null
+    },
+    {
+      "slug": "nginx",
+      "name": "Nginx",
+      "color": null
+    },
+    {
+      "slug": "mongodb",
+      "name": "MongoDB",
+      "color": null
+    },
+    {
+      "slug": "postgresql",
+      "name": "PostgreSQL",
+      "color": null
+    },
+    {
+      "slug": "redis",
+      "name": "Redis",
+      "color": null
+    },
+    {
+      "slug": "微前端",
+      "name": "微前端",
+      "color": null
+    },
+    {
+      "slug": "性能优化",
+      "name": "性能优化",
+      "color": null
+    },
+    {
+      "slug": "源码解析",
+      "name": "源码解析",
+      "color": null
+    },
+    {
+      "slug": "工具推荐",
+      "name": "工具推荐",
+      "color": null
+    }
+  ],
+  "posts": [
+    {
+      "slug": "qiankun-micro-frontend-practice",
+      "title": "qiankun 微前端从入门到实践：搭建多团队协作的前端架构",
+      "excerpt": "本文详细介绍如何使用 qiankun 搭建微前端架构，涵盖主应用配置、子应用注册、样式隔离、JS 沙箱、通信机制等核心内容，并结合实际项目经验分享常见的坑与解决方案。",
+      "content": "## 一、为什么需要微前端？\n\n随着业务的发展，前端项目逐渐变得庞大且难以维护。多个团队同时开发一个项目时，代码冲突、构建缓慢、技术栈绑定等问题日益突出。微前端架构应运而生，它将前端应用拆分为多个独立的子应用，每个子应用可以独立开发、测试、部署。\n\n## 二、qiankun 简介\n\nqiankun 是基于 single-spa 的微前端实现库，由蚂蚁金服团队开源。它提供了：\n\n- **开箱即用的 API**：简单配置即可接入\n- **样式隔离**：Shadow DOM 或 experimentalStyleIsolation\n- **JS 沙箱**：快照沙箱 和 Proxy 沙箱\n- **资源预加载**：优化子应用加载体验\n- **错误处理**：统一的异常捕获机制\n\n## 三、主应用搭建\n\n```typescript\nimport { registerMicroApps, start } from 'qiankun';\n\nregisterMicroApps([\n  {\n    name: 'react-app',\n    entry: '//localhost:3001',\n    container: '#micro-app-container',\n    activeRule: '/blog',\n    props: { brand: 'zhiyun' },\n  },\n  {\n    name: 'vue-app',\n    entry: '//localhost:3002',\n    container: '#micro-app-container',\n    activeRule: '/demos',\n  },\n]);\n\nstart({ sandbox: { experimentalStyleIsolation: true } });\n```\n\n## 四、子应用适配\n\n子应用需要导出生命周期钩子，并配置打包工具以支持 UMD 格式输出。\n\n```javascript\n// webpack 配置\nmodule.exports = {\n  output: {\n    library: `${packageName}-[name]`,\n    libraryTarget: 'umd',\n    globalObject: 'window',\n  },\n};\n```\n\n## 五、常见问题与解决\n\n1. **样式冲突**：使用 CSS Modules 或 BEM 命名规范\n2. **公共依赖抽取**：通过 externals 排除 react/react-dom\n3. **路由同步**：子应用路由与主应用路由的协调\n4. **登录态共享**：通过 props 传递 token 或使用统一登录页\n\n## 六、总结\n\n微前端不是银弹，适合多团队协作的大型项目。对于小团队或个人项目，单体应用可能更加高效。",
+      "cover_image": "/blog-assets/qiankun-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "react",
+        "微前端",
+        "qiankun"
+      ],
+      "published_at": "2025-06-15",
+      "updated_at": "2025-06-20",
+      "reading_time": 12,
+      "featured": true
+    },
+    {
+      "slug": "nextjs-15-server-components",
+      "title": "Next.js 15 深度解析：Server Components 与 App Router 最佳实践",
+      "excerpt": "Next.js 15 带来了全新的 Server Components 架构、Partial Prerendering、以及更强大的缓存策略。本文深入探讨这些新特性，分享在实际项目中的应用经验。",
+      "content": "## 一、Next.js 15 新特性概览\n\nNext.js 15 是一次重大更新，带来了许多令人兴奋的特性：\n\n- **Server Components 默认为服务器组件**\n- **Partial Prerendering (PPR)**\n- **新的缓存策略**：fetch 请求不再默认缓存\n- **React 19 支持**：Actions、use() hook 等\n- **Turbopack 稳定版**\n\n## 二、Server Components vs Client Components\n\n```tsx\n// 默认为 Server Component - 可以直接访问数据库\nasync function PostList() {\n  const posts = await db.post.findMany({ take: 10 });\n  return (\n    <ul>\n      {posts.map(post => (\n        <li key={post.id}>{post.title}</li>\n      ))}\n    </ul>\n  );\n}\n```\n\n```tsx\n// Client Component - 需要 'use client' 指令\n'use client';\nimport { useState } from 'react';\n\nfunction LikeButton() {\n  const [liked, setLiked] = useState(false);\n  return (\n    <button onClick={() => setLiked(!liked)}>\n      {liked ? '❤️' : '🤍'}\n    </button>\n  );\n}\n```\n\n## 三、数据获取策略\n\nNext.js 15 提供了四种数据获取方式：\n\n| 方式 | 适用场景 |\n|------|----------|\n| fetch (SSG) | 静态内容 |\n| fetch (SSR) | 动态内容 |\n| fetch (ISR) | 定期更新的内容 |\n| Server Actions | 表单提交、数据变更 |\n\n## 四、路由系统\n\nApp Router 使用基于文件系统的路由：\n\n- `page.tsx` - 页面组件\n- `layout.tsx` - 布局组件\n- `loading.tsx` - 加载状态\n- `error.tsx` - 错误边界\n- `route.ts` - API 路由\n\n## 五、总结\n\nNext.js 15 的 Server Components 架构代表了 React 框架的未来方向。合理利用服务器组件可以显著减少客户端 JavaScript 体积，提升页面性能。",
+      "cover_image": "/blog-assets/nextjs-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "react",
+        "nextjs",
+        "typescript",
+        "性能优化"
+      ],
+      "published_at": "2025-05-20",
+      "updated_at": null,
+      "reading_time": 15,
+      "featured": true
+    },
+    {
+      "slug": "fastapi-project-structure",
+      "title": "FastAPI 项目架构实战：构建可维护的后端服务",
+      "excerpt": "从项目结构设计、依赖注入、中间件、异常处理到数据库集成，全面分享 FastAPI 项目的最佳实践与架构设计思路，帮助开发者构建健壮的后端服务。",
+      "content": "## 一、项目结构设计\n\n一个好的项目结构是项目可维护性的基础：\n\n```\nbackend/\n├── app/\n│   ├── api/           # API 路由\n│   │   └── v1/\n│   ├── core/          # 核心配置\n│   ├── crud/          # CRUD 操作\n│   ├── db/            # 数据库相关\n│   ├── models/        # SQLAlchemy 模型\n│   ├── schemas/       # Pydantic 模式\n│   └── services/      # 业务逻辑\n├── tests/\n└── alembic/           # 数据库迁移\n```\n\n## 二、依赖注入\n\nFastAPI 的依赖注入系统非常强大：\n\n```python\nfrom fastapi import Depends, FastAPI\nfrom sqlalchemy.ext.asyncio import AsyncSession\n\napp = FastAPI()\n\nasync def get_db() -> AsyncGenerator[AsyncSession, None]:\n    async with async_session() as session:\n        yield session\n\n@app.get(\"/users/me\")\nasync def read_current_user(\n    db: AsyncSession = Depends(get_db),\n    current_user: User = Depends(get_current_user),\n):\n    return current_user\n```\n\n## 三、统一响应格式\n\n```python\nfrom pydantic import BaseModel\nfrom typing import Generic, TypeVar\n\nT = TypeVar('T')\n\nclass APIResponse(BaseModel, Generic[T]):\n    code: int = 200\n    message: str = \"success\"\n    data: T | None = None\n\nclass PaginatedResponse(BaseModel, Generic[T]):\n    items: list[T]\n    total: int\n    page: int\n    page_size: int\n```\n\n## 四、异常处理\n\n使用全局异常处理器统一处理各类异常，确保 API 返回一致的错误格式。\n\n## 五、总结\n\nFastAPI 凭借其优秀的类型系统和自动文档生成能力，已经成为 Python 后端开发的主流选择。",
+      "cover_image": "/blog-assets/fastapi-cover.svg",
+      "category": "backend",
+      "tags": [
+        "python",
+        "fastapi",
+        "postgresql"
+      ],
+      "published_at": "2025-04-10",
+      "updated_at": null,
+      "reading_time": 10,
+      "featured": true
+    },
+    {
+      "slug": "docker-compose-fullstack-deploy",
+      "title": "Docker Compose 全栈部署：Nginx + Next.js + FastAPI + PostgreSQL",
+      "excerpt": "使用 Docker Compose 编排全栈应用，涵盖 Nginx 反向代理配置、HTTPS 证书管理、日志收集、健康检查等生产环境部署要点。",
+      "content": "## 一、全栈部署架构\n\n```\n┌─────────────┐\n│   Nginx     │  ← 反向代理 + 静态资源\n├─────────────┤\n│  Next.js    │  ← SSR 服务\n├─────────────┤\n│  FastAPI    │  ← API 服务\n├─────────────┤\n│ PostgreSQL  │  ← 数据库\n├─────────────┤\n│   Redis     │  ← 缓存\n└─────────────┘\n```\n\n## 二、Docker Compose 配置\n\n完整的 docker-compose.yml 编排所有服务。\n\n## 三、Nginx 配置\n\n包括反向代理规则、Gzip 压缩、缓存策略、SSL 证书配置等。\n\n## 四、健康检查\n\n为每个服务配置健康检查，确保服务可用性。\n\n## 五、日志管理\n\n使用 Docker 日志驱动配合日志收集系统。\n\n## 六、总结\n\nDocker Compose 是中小型项目容器编排的最佳选择，配合良好的配置文件可以实现高效的生产环境部署。",
+      "cover_image": "/blog-assets/docker-cover.svg",
+      "category": "devops",
+      "tags": [
+        "docker",
+        "nginx",
+        "ci-cd"
+      ],
+      "published_at": "2025-03-25",
+      "updated_at": null,
+      "reading_time": 8,
+      "featured": false
+    },
+    {
+      "slug": "tailwind-css-v4-new-features",
+      "title": "Tailwind CSS v4 全面解析：CSS-first 配置与性能优化",
+      "excerpt": "Tailwind CSS v4 带来了革命性的变化：CSS-first 配置、零配置启动、更快的构建速度。本文带你全面了解 v4 的新特性与迁移指南。",
+      "content": "## 一、CSS-first 配置\n\nTailwind CSS v4 最大的变化是配置方式从 JS 迁移到 CSS：\n\n```css\n@import \"tailwindcss\";\n\n@theme {\n  --color-primary: #2563eb;\n  --font-sans: 'Inter', sans-serif;\n}\n```\n\n不再需要 tailwind.config.js，所有配置都在 CSS 中完成。\n\n## 二、性能提升\n\nv4 的构建速度显著提升，得益于：\n\n- 全新的 Oxide 引擎（Rust 编写）\n- 更智能的 JIT 编译\n- 更好的缓存策略\n\n## 三、迁移指南\n\n从 v3 迁移到 v4 的详细步骤和注意事项。\n\n## 四、新特性一览\n\n- 内置 CSS 变量支持\n- 更好的暗色模式支持\n- 新的工具类\n\n## 五、总结\n\nTailwind CSS v4 代表了 CSS 框架的未来方向，CSS-first 配置让开发者体验更加流畅。",
+      "cover_image": "/blog-assets/tailwind-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "css",
+        "tailwind",
+        "工具推荐"
+      ],
+      "published_at": "2025-03-01",
+      "updated_at": null,
+      "reading_time": 6,
+      "featured": false
+    },
+    {
+      "slug": "python-async-programming",
+      "title": "Python 异步编程完全指南：从协程到 FastAPI 异步实践",
+      "excerpt": "深入理解 Python 的异步编程模型：asyncio 事件循环、async/await 语法、协程与任务、异步上下文管理器，以及在 FastAPI 中的实战应用。",
+      "content": "## 一、为什么需要异步编程？\n\n在 I/O 密集型应用中，传统同步代码会导致 CPU 大量时间浪费在等待上。异步编程通过事件循环机制，在等待 I/O 时切换到其他任务，大幅提升吞吐量。\n\n## 二、asyncio 基础\n\n```python\nimport asyncio\n\nasync def fetch_data(url: str) -> dict:\n    async with aiohttp.ClientSession() as session:\n        async with session.get(url) as response:\n            return await response.json()\n\nasync def main():\n    urls = [\"http://api.example.com/1\", \"http://api.example.com/2\"]\n    tasks = [fetch_data(url) for url in urls]\n    results = await asyncio.gather(*tasks)\n    return results\n\nasyncio.run(main())\n```\n\n## 三、协程与任务\n\n理解协程、Future、Task 的区别与联系。\n\n## 四、异步数据库操作\n\n使用 SQLAlchemy 2.0 的异步支持进行数据库操作。\n\n## 五、FastAPI 中的异步\n\nFastAPI 原生支持异步，但需要注意异步函数中不要调用同步阻塞代码。\n\n## 六、总结\n\n异步编程虽然增加了代码复杂度，但在 I/O 密集型场景下带来的性能提升是非常显著的。",
+      "cover_image": "/blog-assets/python-cover.svg",
+      "category": "python",
+      "tags": [
+        "python",
+        "fastapi",
+        "性能优化"
+      ],
+      "published_at": "2025-02-18",
+      "updated_at": null,
+      "reading_time": 11,
+      "featured": false
+    },
+    {
+      "slug": "react-state-management-2025",
+      "title": "2025 年 React 状态管理方案全景对比：Zustand vs Jotai vs Redux Toolkit",
+      "excerpt": "全面对比当前主流 React 状态管理库：Zustand、Jotai、Redux Toolkit、Valtio、XState，分析各自的适用场景、性能表现与开发体验。",
+      "content": "## 一、状态管理方案分类\n\n- **全局状态**：Redux Toolkit, Zustand\n- **原子状态**：Jotai, Recoil\n- **代理状态**：Valtio, MobX\n- **状态机**：XState\n- **服务端状态**：React Query, SWR\n\n## 二、Zustand\n\n小巧、简单、高性能，适合中小型项目：\n\n```typescript\nimport { create } from 'zustand';\n\ninterface BearStore {\n  bears: number;\n  increase: () => void;\n}\n\nconst useBearStore = create<BearStore>((set) => ({\n  bears: 0,\n  increase: () => set((state) => ({ bears: state.bears + 1 })),\n}));\n```\n\n## 三、Jotai\n\n原子化的状态管理，天然支持代码分割和按需渲染。\n\n## 四、Redux Toolkit\n\nRedux 的官方推荐工具集，适合大型团队协作项目。\n\n## 五、选择建议\n\n| 项目规模 | 推荐方案 |\n|----------|----------|\n| 小型 | Zustand / Jotai |\n| 中型 | Zustand + React Query |\n| 大型 | Redux Toolkit + RTK Query |\n\n## 六、总结\n\n没有银弹，选择与你项目规模和技术栈最匹配的状态管理方案。",
+      "cover_image": "/blog-assets/react-state-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "react",
+        "typescript",
+        "工具推荐"
+      ],
+      "published_at": "2025-01-20",
+      "updated_at": null,
+      "reading_time": 9,
+      "featured": false
+    },
+    {
+      "slug": "git-workflow-best-practices",
+      "title": "Git 工作流最佳实践：从分支策略到 Commit 规范",
+      "excerpt": "团队协作中 Git 工作流的选择至关重要。本文详细介绍 Git Flow、GitHub Flow、Trunk-Based Development 的对比，以及 Conventional Commits 规范的实施。",
+      "content": "## 一、常见 Git 工作流\n\n### Git Flow\n适合有明确发布周期的项目，分支结构清晰但较复杂。\n\n### GitHub Flow\n适合持续部署的项目，流程简单，以 main 分支为核心。\n\n### Trunk-Based Development\n适合成熟团队，强调小步提交、频繁集成。\n\n## 二、Conventional Commits\n\n规范化提交信息格式：\n\n```\nfeat: 新功能\nfix: 修复 Bug\ndocs: 文档更新\nstyle: 代码格式\nrefactor: 重构\ntest: 测试相关\nchore: 构建/工具相关\n```\n\n## 三、工具链集成\n\n- **commitlint**: 校验提交信息\n- **husky**: Git hooks 管理\n- **lint-staged**: 提交前代码检查\n- **commitizen**: 交互式提交\n\n## 四、总结\n\n选择适合团队的 Git 工作流，配合自动化工具确保规范落地。",
+      "cover_image": "/blog-assets/git-cover.svg",
+      "category": "devops",
+      "tags": [
+        "git",
+        "ci-cd",
+        "工具推荐"
+      ],
+      "published_at": "2024-12-15",
+      "updated_at": null,
+      "reading_time": 7,
+      "featured": false
+    },
+    {
+      "slug": "css-animation-guide",
+      "title": "CSS 动画与过渡效果完全指南：从入门到炫酷",
+      "excerpt": "系统学习 CSS 动画：transition、animation、keyframes、transform、will-change 等核心概念，并结合实际案例展示如何制作流畅的页面交互动效。",
+      "content": "## 一、CSS Transition\n\n最简单的动画方式，适合悬停、点击等简单交互：\n\n```css\n.card {\n  transition: transform 0.3s ease, box-shadow 0.3s ease;\n}\n.card:hover {\n  transform: translateY(-4px);\n  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);\n}\n```\n\n## 二、CSS Animation\n\n使用 @keyframes 定义复杂动画序列：\n\n```css\n@keyframes fadeInUp {\n  from {\n    opacity: 0;\n    transform: translateY(20px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n.hero-title {\n  animation: fadeInUp 0.6s ease-out;\n}\n```\n\n## 三、性能优化\n\n使用 transform 和 opacity 进行动画，避免触发 layout 和 paint。\n\n## 四、常见动效案例\n\n骨架屏动画、页面切换动画、加载动画等。\n\n## 五、总结\n\n恰到好处的动效能显著提升用户体验，但过度使用会适得其反。",
+      "cover_image": "/blog-assets/css-animation-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "css",
+        "性能优化"
+      ],
+      "published_at": "2024-11-10",
+      "updated_at": null,
+      "reading_time": 8,
+      "featured": false
+    },
+    {
+      "slug": "dev-tools-recommend-2025",
+      "title": "2025 年前端开发工具推荐：提升效率的利器",
+      "excerpt": "盘点 2025 年最值得使用的前端开发工具和 VS Code 插件，涵盖代码编辑、调试、性能分析、AI 辅助编程等各个方面。",
+      "content": "## 一、VS Code 必备插件\n\n- **GitHub Copilot / Claude Code** - AI 编程助手\n- **ESLint / Prettier** - 代码规范\n- **Error Lens** - 行内错误提示\n- **Pretty TypeScript Errors** - 更好的 TS 错误信息\n- **Tailwind CSS IntelliSense** - Tailwind 自动补全\n\n## 二、浏览器工具\n\n- **React DevTools** - React 组件调试\n- **Vue DevTools** - Vue 组件调试\n- **Lighthouse** - 性能审计\n\n## 三、终端工具\n\n- **Warp / iTerm2** - 现代终端\n- **starship** - 跨平台终端提示符\n\n## 四、设计协作\n\n- **Figma** - UI 设计\n- **Dev Mode** - 开发模式\n\n## 五、总结\n\n好工具让开发事半功倍，但工具再多也不如扎实的基础。",
+      "cover_image": "/blog-assets/tools-cover.svg",
+      "category": "frontend",
+      "tags": [
+        "工具推荐",
+        "vscode"
+      ],
+      "published_at": "2024-10-05",
+      "updated_at": null,
+      "reading_time": 6,
+      "featured": false
+    }
+  ]
+}
