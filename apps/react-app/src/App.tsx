@@ -4,6 +4,7 @@ import BlogListPage from './pages/BlogListPage';
 import PostPage from './pages/PostPage';
 import ArchivePage from './pages/ArchivePage';
 import { NotificationHost } from './components/ui/Notification';
+import StarfieldBackground from './components/background/StarfieldBackground';
 
 interface AppProps {
   globalState?: any;
@@ -62,6 +63,8 @@ function NotFoundPage() {
 export default function App({ globalState }: AppProps) {
   return (
     <div className="min-h-screen">
+      {/* 星点 + 流星背景：fixed 铺满视口、最底层、不拦截交互 */}
+      <StarfieldBackground />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/portfolio" element={<PortfolioPage />} />
