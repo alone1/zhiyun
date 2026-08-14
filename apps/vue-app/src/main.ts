@@ -1,16 +1,26 @@
 /**
- * Vue 子应用入口
+ * 博客管理系统（Vue 子应用）入口
  *
  * 支持两种运行模式：
  * 1. qiankun 微前端模式（导出 bootstrap / mount / unmount 生命周期）
  * 2. 独立开发模式（直接挂载到 #app）
+ *
+ * 样式导入顺序：Tailwind（layered preflight）→ Element Plus → md-editor-v3。
+ * 未分层的 EP/md 样式天然覆盖同特异度的 Tailwind 分层规则，最后导入者优先。
  */
+import './styles/main.css';
+import 'element-plus/dist/index.css';
+import 'md-editor-v3/lib/style.css';
+
 import { createApp, type App as VueApp } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { createPinia } from 'pinia';
+import ElementPlus from 'element-plus';
+import zhCn from 'element-plus/es/locale/lang/zh-cn';
+import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import App from './App.vue';
 import { routes } from './router';
-import './styles/main.css';
+import { setupAuthGuard } from './router/guard';
 
 const isQiankun = !!(window as any).__POWERED_BY_QIANKUN__;
 
@@ -25,8 +35,15 @@ function render(props: any = {}) {
   const pinia = createPinia();
   app.use(pinia);
 
+  app.use(ElementPlus, { locale: zhCn });
+  // 全量注册图标（管理端体积不敏感，避免按需引入的样板代码）
+  for (const [name, component] of Object.entries(ElementPlusIconsVue)) {
+    app.component(name, component);
+  }
+
   history = createWebHistory(isQiankun ? '/vue-app' : '/');
   router = createRouter({ history, routes });
+  setupAuthGuard(router);
   app.use(router);
 
   if (props.globalState) {

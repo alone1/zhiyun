@@ -1,6 +1,24 @@
 @import "tailwindcss";
 
-/* ==========================================
-   智云 Vue 子应用 - 全局样式
-   Tailwind CSS v4
-   ========================================== */
+/* Element Plus / md-editor-v3 与 Tailwind v4 preflight 的兼容层
+ *
+ * 分层机制（双向注意）：
+ * - Tailwind v4 的 preflight（@layer base）与 utilities（@layer utilities）都是分层规则
+ * - EP / md-editor 的样式均未分层；未分层规则永远胜过同层级的未分层规则
+ * 因此：
+ * 1. preflight 不会破坏 EP 组件外观（EP 样式未分层，天然压过 preflight 重置）
+ * 2. 反过来，Tailwind 原子类控制 EP 组件根元素时也会被 EP 自身样式压过
+ *    （如 .el-input 的 width:100% 会盖掉 w-56）——此时用 v4 的
+ *    important 后缀语法：class="w-56!"（生成 width: ... !important）
+ */
+@layer components {
+  /* preflight 重置 button 为默认光标，md-editor 工具栏图标按钮恢复手型 */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+@layer utilities {
+  .h-15 {
+    height: 3.75rem; /* 即 60px */
+  }
+}

@@ -80,3 +80,15 @@ class LogoutRequest(BaseModel):
 class MessageResponse(BaseModel):
     """通用消息响应"""
     message: str
+
+
+# ── 当前用户 ──────────────────────────────────────────
+
+class MeResponse(BaseModel):
+    """当前用户信息（管理端登录态与角色渲染）"""
+    id: str
+    user_name: str
+    role: str
+
+    class Config:
+        from_attributes = True

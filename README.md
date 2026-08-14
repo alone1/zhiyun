@@ -98,8 +98,8 @@ pnpm dev                      # Turbo 并行启动
 zhiyun/
 ├── apps/
 │   ├── shell/            # Next.js 15 宿主 (BFF + 微前端壳)
-│   ├── react-app/        # React 19 子应用 (博客/项目/管理后台)
-│   └── vue-app/          # Vue 3 子应用 (演示/可视化/创意)
+│   ├── react-app/        # React 19 子应用 (博客读者端)
+│   └── vue-app/          # Vue 3 子应用 (博客管理系统, Element Plus)
 ├── packages/
 │   ├── shared-types/     # 共享 TypeScript 类型
 │   ├── shared-utils/     # 工具函数 + 权限常量
@@ -172,13 +172,17 @@ docker compose down   # 停止
 # React 子应用容器
 docker compose --profile dev up -d --build react-app  # 容器化开发（HMR，见下方章节）
 docker build -f apps/react-app/Dockerfile -t zhiyun-react-app:prod .  # 生产镜像
+
+# Vue 子应用容器（博客管理系统）
+docker compose --profile dev up -d --build vue-app    # 容器化开发（HMR，见下方章节）
+docker build -f apps/vue-app/Dockerfile -t zhiyun-vue-app:prod .    # 生产镜像
 ```
 
 ---
 
-## 🐳 React 子应用容器化（版本锁定）
+## 🐳 子应用容器化（版本锁定）
 
-`apps/react-app/Dockerfile` 为多阶段构建（base → deps → build → dev / prod），对 Node 与依赖做三层锁定：
+`apps/react-app/Dockerfile` 与 `apps/vue-app/Dockerfile` 均为多阶段构建（base → deps → build → dev / prod），对 Node 与依赖做三层锁定：
 
 | 锁定项 | 机制 | 效果 |
 | ------ | ---- | ---- |
@@ -210,6 +214,26 @@ docker run -d -p 8080:80 \
 
 - nginx 托管 `/react-app/` 下的 UMD 产物（含 qiankun 跨域头 + no-cache），并将 `/api/v1` 反代到 `API_PROXY_PASS`（默认 `http://backend:8800`，运行时覆盖）
 - 健康检查：`curl http://localhost:8080/healthz` → `ok`
+
+### Vue 子应用（博客管理系统）
+
+与 react-app 同一套多阶段 Dockerfile（端口 3002、nginx 路径 `/vue-app/`、包 `@zhiyun/vue-app`）：
+
+```bash
+# 开发容器（HMR）
+docker compose --profile dev up -d --build vue-app
+# Vite HMR → http://localhost:3002，API 走宿主机 FastAPI (:8800)
+
+# 生产镜像
+docker build -f apps/vue-app/Dockerfile -t zhiyun-vue-app:prod .
+docker run -d -p 8081:80 \
+  -e API_PROXY_PASS=http://host.docker.internal:8800 \
+  zhiyun-vue-app:prod
+```
+
+- 与本地 `pnpm dev:vue` **二选一**（同占 3002 端口）；依赖变更后刷新匿名卷的步骤同 react-app
+- 生产镜像 nginx 托管 `/vue-app/` 下的 UMD 产物（shell 的 `micro-apps.ts` 已定义 `vueApp.prodEntry: '/vue-app/'`），并将 `/api/v1` 反代到 `API_PROXY_PASS`
+- 健康检查：`curl http://localhost:8081/healthz` → `ok`
 
 ---
 ## 📐 Git 提交规范

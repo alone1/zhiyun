@@ -6,11 +6,13 @@
 - POST /login      — 登录
 - POST /refresh    — 刷新 Token
 - POST /logout     — 登出
+- GET  /me         — 当前用户信息（管理端角色渲染）
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.models.user import User
 from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
@@ -18,10 +20,12 @@ from app.schemas.auth import (
     TokenResponse,
     RefreshRequest,
     LogoutRequest,
+    MeResponse,
     MessageResponse,
 )
 from app.schemas.common import ApiResponse
 from app.services import auth_service
+from app.utils.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["认证"])
 
@@ -151,4 +155,24 @@ async def logout(body: LogoutRequest):
         code=200,
         message="已成功登出",
         data=MessageResponse(message="已成功登出"),
+    )
+
+
+# ── 当前用户 ──────────────────────────────────────────
+
+@router.get(
+    "/me",
+    response_model=ApiResponse[MeResponse],
+    summary="当前用户信息",
+)
+async def me(current_user: User = Depends(get_current_user)):
+    """
+    返回当前登录用户的基本信息（id / user_name / role）。
+
+    管理端用 role 渲染管理员菜单与行级操作权限。
+    """
+    return ApiResponse[MeResponse](
+        code=200,
+        message="成功",
+        data=MeResponse.model_validate(current_user),
     )

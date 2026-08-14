@@ -1,15 +1,17 @@
 """
 博客业务逻辑层
 
-查询接口（已暴露端点）：
+查询接口（公开读面 /blog）：
 - list_posts：分页列表
 - get_post_detail：详情 + 相关推荐
 - get_meta：分类/标签/归档/最新 聚合
 
-管理端 CRUD 预留（本阶段不暴露端点，后续管理系统直接复用）：
+管理端接口（/admin，见 app/api/v1/admin.py）：
+- admin_list_posts / get_post_by_id：管理列表与详情定位
 - create_post / update_post / delete_post
-- rename_tag / delete_tag
+- 分类/标签注册表 CRUD（含引用计数与级联清理）
 """
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Optional
@@ -260,14 +262,115 @@ async def get_archive(
     ]
 
 
-# ── 管理端 CRUD 预留（后续博客管理系统复用，本阶段不暴露端点） ──
+# ── 管理端：派生与引用校验 ──────────────────────────────
+
+# 摘要派生时去除的 Markdown 语法（代码块/链接/图片/标题/引用/粗斜体/行内代码）
+_MD_NOISE = re.compile(
+    r"```.*?```|`[^`]*`|!\[[^\]]*\]\([^)]*\)|\[([^\]]*)\]\([^)]*\)|"
+    r"[#>*~\-]+|\s+",
+    re.S,
+)
+
+
+def derive_excerpt(content: str, limit: int = 200) -> str:
+    """从 Markdown 正文派生摘要：去语法噪声、压缩空白后截取前 limit 字符。"""
+    plain = _MD_NOISE.sub(" ", content).strip()
+    return plain[:limit] + ("…" if len(plain) > limit else "")
+
+
+def estimate_reading_time(content: str, cpm: int = 400) -> int:
+    """按纯文本字数估算阅读分钟数（中文约 400 字/分钟），下限 1。"""
+    chars = len(_MD_NOISE.sub("", content))
+    return max(1, round(chars / cpm))
+
+
+async def validate_registry_refs(db: AsyncSession, *, category: str, tags: list[str]) -> None:
+    """校验分类/标签 slug 均存在于注册表，否则 ValueError（消息含未知 slug 清单）。"""
+    if await db.get(BlogCategory, category) is None:
+        raise ValueError(f"分类不存在：{category}")
+    if tags:
+        registered = (
+            await db.execute(select(BlogTag.slug).where(BlogTag.slug.in_(tags)))
+        ).scalars().all()
+        unknown = set(tags) - set(registered)
+        if unknown:
+            raise ValueError("标签不存在：" + ", ".join(sorted(unknown)))
+
+
+async def slug_available(
+    db: AsyncSession,
+    slug: str,
+    *,
+    exclude_id: Optional[str] = None,
+) -> bool:
+    """slug 是否可用（更新时可排除自身）。DB 唯一索引为并发兜底。"""
+    conds = [BlogPost.slug == slug]
+    if exclude_id is not None:
+        conds.append(BlogPost.id != exclude_id)
+    return (
+        await db.execute(select(BlogPost.id).where(*conds))
+    ).scalar_one_or_none() is None
+
+
+# ── 管理端：文章 ────────────────────────────────────────
+
+async def admin_list_posts(
+    db: AsyncSession,
+    *,
+    page: int,
+    page_size: int,
+    status: Optional[str] = None,
+    visibility: Optional[str] = None,
+    category: Optional[str] = None,
+    keyword: Optional[str] = None,
+    current_user: Optional[User] = None,
+) -> tuple[list[BlogListItem], int]:
+    """管理端列表：admin 看全部（含草稿/私密），普通作者仅自己的文章。
+
+    与公开读面 _visible_conditions 完全独立的条件集，避免权限逻辑叠加。
+    """
+    conds: list = []
+    if not is_admin(current_user):  # 路由保证 current_user 非空（get_current_user）
+        conds.append(BlogPost.author_id == current_user.id)
+    if status:
+        conds.append(BlogPost.status == status)
+    if visibility:
+        conds.append(BlogPost.visibility == visibility)
+    if category:
+        conds.append(BlogPost.category == category)
+    if keyword:
+        conds.append(BlogPost.title.ilike(f"%{keyword}%"))
+
+    total = (
+        await db.execute(select(func.count(BlogPost.id)).where(*conds))
+    ).scalar_one()
+
+    stmt = (
+        select(BlogPost)
+        .where(*conds)
+        .order_by(func.coalesce(BlogPost.updated_at, BlogPost.created_at).desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    posts = (await db.execute(stmt)).scalars().all()
+
+    category_names = await load_category_names(db)
+    return [serialize_item(p, category_names) for p in posts], total
+
+
+async def get_post_by_id(db: AsyncSession, post_id: str) -> Optional[BlogPost]:
+    """按 id 裸查询（不含权限判断，403/404 由路由判定）。"""
+    return (
+        await db.execute(select(BlogPost).where(BlogPost.id == post_id))
+    ).scalar_one_or_none()
+
 
 async def create_post(
     db: AsyncSession,
     *,
     slug: str,
     title: str,
-    excerpt: str,
+    excerpt: Optional[str],
     content: str,
     category: str,
     tags: list[str],
@@ -279,17 +382,17 @@ async def create_post(
     status: str = "draft",
     published_at: Optional[datetime] = None,
 ) -> BlogPost:
-    """创建文章。slug 已存在抛 ValueError。"""
-    exists = (
-        await db.execute(select(BlogPost.id).where(BlogPost.slug == slug))
-    ).scalar_one_or_none()
-    if exists is not None:
+    """创建文章。slug 已存在抛 ValueError。
+
+    摘要/阅读时长缺省时由正文派生；published_at 列 NOT NULL，草稿以当前时间占位。
+    """
+    if not await slug_available(db, slug):
         raise ValueError("文章别名已存在")
 
     post = BlogPost(
         slug=slug,
         title=title,
-        excerpt=excerpt,
+        excerpt=excerpt or derive_excerpt(content),
         content=content,
         cover_image=cover_image,
         category=category,
@@ -298,18 +401,34 @@ async def create_post(
         status=status,
         author_id=author_id,
         published_at=published_at or datetime.now(timezone.utc),
-        reading_time=reading_time,
+        reading_time=reading_time if reading_time is not None else estimate_reading_time(content),
         featured=featured,
     )
     db.add(post)
     return post
 
 
-async def update_post(db: AsyncSession, post: BlogPost, **fields) -> BlogPost:
-    """更新文章字段（仅更新传入的非 None 字段）。"""
+async def update_post(db: AsyncSession, post: BlogPost, fields: dict) -> BlogPost:
+    """按提供字段更新文章（含显式置空的可空字段）。
+
+    - slug 变更时重查唯一性（ValueError）
+    - status 从 draft → published 时覆写 published_at
+    - 更新后摘要/阅读时长为空时按最新正文重新派生
+    """
+    if "slug" in fields and fields["slug"] != post.slug:
+        if not await slug_available(db, fields["slug"], exclude_id=post.id):
+            raise ValueError("文章别名已存在")
+
+    if fields.get("status") == "published" and post.status == "draft":
+        post.published_at = datetime.now(timezone.utc)
+
     for key, value in fields.items():
-        if value is not None and hasattr(post, key):
-            setattr(post, key, value)
+        setattr(post, key, value)
+
+    if not post.excerpt:
+        post.excerpt = derive_excerpt(post.content)
+    if post.reading_time is None:
+        post.reading_time = estimate_reading_time(post.content)
     return post
 
 
@@ -318,23 +437,124 @@ async def delete_post(db: AsyncSession, post: BlogPost) -> None:
     await db.delete(post)
 
 
-async def rename_tag(db: AsyncSession, slug: str, name: str) -> BlogTag:
-    """标签改名：只改注册表，文章数组仍存 slug，不受影响。"""
-    tag = await db.get(BlogTag, slug)
-    if tag is None:
-        raise ValueError("标签不存在")
-    tag.name = name
+# ── 管理端：分类 / 标签注册表 ────────────────────────────
+
+async def list_categories(db: AsyncSession) -> list[BlogCategoryInfo]:
+    """管理端分类列表：注册表全量 + 全部文章（含草稿）引用计数。"""
+    rows = (await db.execute(select(BlogCategory))).scalars().all()
+    counts = Counter((await db.execute(select(BlogPost.category))).scalars().all())
+    return [
+        BlogCategoryInfo(
+            slug=c.slug,
+            name=c.name,
+            color=c.color,
+            description=c.description,
+            count=counts.get(c.slug, 0),
+        )
+        for c in rows
+    ]
+
+
+async def count_category_posts(db: AsyncSession, slug: str) -> int:
+    """某分类下的文章数（含草稿）。"""
+    return (
+        await db.execute(
+            select(func.count(BlogPost.id)).where(BlogPost.category == slug)
+        )
+    ).scalar_one()
+
+
+async def create_category(
+    db: AsyncSession,
+    *,
+    slug: str,
+    name: str,
+    color: Optional[str] = None,
+    description: Optional[str] = None,
+) -> BlogCategory:
+    """创建分类。slug 已存在抛 ValueError。"""
+    if await db.get(BlogCategory, slug) is not None:
+        raise ValueError("分类别名已存在")
+    category = BlogCategory(slug=slug, name=name, color=color, description=description)
+    db.add(category)
+    return category
+
+
+async def update_category(
+    db: AsyncSession,
+    category: BlogCategory,
+    *,
+    name: str,
+    color: Optional[str] = None,
+    description: Optional[str] = None,
+) -> BlogCategory:
+    """更新分类展示字段。slug 不可改（文章 category 列松散引用它）。"""
+    category.name = name
+    category.color = color
+    category.description = description
+    return category
+
+
+async def delete_category(db: AsyncSession, category: BlogCategory) -> None:
+    """删除分类。仍有文章引用时抛 ValueError（不做级联，避免产生孤儿分类）。"""
+    count = await count_category_posts(db, category.slug)
+    if count > 0:
+        raise ValueError(f"该分类下还有 {count} 篇文章，请先调整文章分类")
+    await db.delete(category)
+
+
+async def list_tags(db: AsyncSession) -> list[BlogTagInfo]:
+    """管理端标签列表：注册表全量 + 全部文章（含草稿）计数，孤儿 slug 兜底显示。"""
+    rows = (await db.execute(select(BlogTag))).scalars().all()
+    counts: Counter = Counter()
+    for arr in (await db.execute(select(BlogPost.tags))).scalars().all():
+        counts.update(arr)
+    registered_slugs = {t.slug for t in rows}
+    tags = [
+        BlogTagInfo(slug=t.slug, name=t.name, color=t.color, count=counts.get(t.slug, 0))
+        for t in rows
+    ]
+    tags.extend(
+        BlogTagInfo(slug=s, name=s, color=None, count=counts[s])
+        for s in sorted(set(counts) - registered_slugs)
+    )
+    tags.sort(key=lambda t: (-t.count, t.slug))
+    return tags
+
+
+async def create_tag(
+    db: AsyncSession,
+    *,
+    slug: str,
+    name: str,
+    color: Optional[str] = None,
+) -> BlogTag:
+    """创建标签。slug 已存在抛 ValueError。"""
+    if await db.get(BlogTag, slug) is not None:
+        raise ValueError("标签别名已存在")
+    tag = BlogTag(slug=slug, name=name, color=color)
+    db.add(tag)
     return tag
 
 
-async def delete_tag(db: AsyncSession, slug: str) -> None:
-    """删除标签：删注册表行 + 清理所有文章 tags 数组中的该 slug，保证一致性。"""
-    tag = await db.get(BlogTag, slug)
-    if tag is None:
-        raise ValueError("标签不存在")
+async def update_tag(
+    db: AsyncSession,
+    tag: BlogTag,
+    *,
+    name: str,
+    color: Optional[str] = None,
+) -> BlogTag:
+    """更新标签展示字段。slug 不可改（文章 tags 数组存 slug，改名零成本）。"""
+    tag.name = name
+    tag.color = color
+    return tag
+
+
+async def delete_tag(db: AsyncSession, tag: BlogTag) -> None:
+    """删除标签：删注册表行 + array_remove 清理所有文章 tags 数组中的该 slug。"""
     await db.delete(tag)
     await db.execute(
         update(BlogPost)
-        .where(BlogPost.tags.any(slug))
-        .values(tags=func.array_remove(BlogPost.tags, slug))
+        .where(BlogPost.tags.any(tag.slug))
+        .values(tags=func.array_remove(BlogPost.tags, tag.slug))
     )
