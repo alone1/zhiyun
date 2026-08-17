@@ -36,6 +36,14 @@ class Settings(BaseSettings):
         "http://localhost:3002",
     ]
 
+    # ---- 七牛云 OSS ----
+    # 密钥等敏感值不要硬编码在源码：本地开发写在 backend/.env
+    # （uvicorn 在 backend/ 下启动时 pydantic-settings 自动加载，见 backend/.env.example）
+    QINIU_ACCESS_KEY: str = ""
+    QINIU_SECRET_KEY: str = ""
+    QINIU_BUCKET_NAME: str = ""
+    QINIU_DOMAIN: str = ""  # 例如 'http://your-cdn.com'，不保留末尾斜杠
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

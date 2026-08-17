@@ -128,6 +128,13 @@ export interface TagUpdatePayload {
   color?: string | null;
 }
 
+// ── 上传 ──────────────────────────────────────────────
+
+/** POST /upload/image 响应 data（backend/app/schemas/upload.py UploadImageData） */
+export interface UploadImageData {
+  url: string;
+}
+
 // ── 公开博客 meta（dashboard 统计用） ─────────────────
 
 export interface BlogMetaData {

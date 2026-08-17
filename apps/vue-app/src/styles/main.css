@@ -22,3 +22,8 @@
     height: 3.75rem; /* 即 60px */
   }
 }
+
+/* 博客正文居中块（PostForm 工具栏「居中」按钮插入的 <div class="md-text-center">） */
+.md-editor-preview .md-text-center {
+  text-align: center;
+}

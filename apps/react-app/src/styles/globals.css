@@ -53,10 +53,47 @@ button {
    ========================================== */
 
 /* 文章内容排版 */
+/* Tailwind v4 preflight 把标题重置为 inherit（16px/400），此处恢复层级字号与字重 */
 .prose-custom h1,
 .prose-custom h2,
-.prose-custom h3 {
+.prose-custom h3,
+.prose-custom h4,
+.prose-custom h5,
+.prose-custom h6 {
   scroll-margin-top: 5rem;
+  font-weight: 700;
+}
+
+.prose-custom h1 {
+  font-size: 2em;
+  line-height: 1.25;
+  margin: 1.75rem 0 1rem;
+}
+
+.prose-custom h2 {
+  font-size: 1.5em;
+  line-height: 1.35;
+  margin: 1.5rem 0 0.875rem;
+}
+
+.prose-custom h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.prose-custom h4,
+.prose-custom h5,
+.prose-custom h6 {
+  font-size: 1.125em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 1rem 0 0.5rem;
+}
+
+.prose-custom p {
+  margin: 1rem 0;
 }
 
 .prose-custom pre {
@@ -143,6 +180,12 @@ button {
   max-width: 100%;
   border-radius: 0.75rem;
   margin: 1.25rem 0;
+}
+
+/* 博客正文居中块（后台编辑器工具栏「居中」按钮插入的 <div class="md-text-center">，
+   经 rehype-raw + rehype-sanitize 渲染到这里） */
+.prose-custom .md-text-center {
+  text-align: center;
 }
 
 /* 文章卡片悬停效果 */

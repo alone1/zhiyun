@@ -52,6 +52,11 @@ RUN --mount=type=cache,id=pnpm-store-10.0.0,target=/pnpm/store \
 # ---------- Stage: build — 编译 qiankun UMD 产物 ----------
 FROM base AS build
 
+# 此层约 1.1G：deps 阶段全量安装的 Linux node_modules（7 个 workspace 完整依赖，
+# 含 shell 的 next.js、react-app 全套等），非宿主 node_modules 泄漏。
+# 宿主 node_modules 已被根 .dockerignore 的 **/node_modules 排除（ignore 文件必须放
+# build context 根；Docker ≥29 嵌套路径需 **/ 前缀）。
+# 验证无泄漏：docker history 中下一层 COPY . . 仅 ~1MB。
 COPY --from=deps /app/ /app/
 COPY . .
 

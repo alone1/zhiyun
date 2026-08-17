@@ -10,9 +10,10 @@
  * - submit(payload)：校验通过后抛出 PostCreatePayload（status 已按按钮语义设置）
  * - cancel：取消回列表
  */
-import { reactive, ref, watch } from 'vue';
-import { MdEditor } from 'md-editor-v3';
+import { defineComponent, h, reactive, ref, watch, type VNode } from 'vue';
+import { MdEditor, NormalToolbar, allToolbar, type ToolbarNames } from 'md-editor-v3';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
+import { uploadImage } from '@/api/upload';
 import { useRegistryStore } from '@/stores/registry';
 import { slugify } from '@/utils/slugify';
 import type { PostCreatePayload, PostDetail } from '@/types/api';
@@ -78,6 +79,7 @@ function generateSlug() {
 /** 摘要从正文派生（与后端 derive_excerpt 同规则的精简版：去 markdown 语法取前 200 字） */
 function generateExcerpt() {
   const plain = form.content
+    .replace(/<[^>]*>/g, ' ') // 先剥离 HTML 标签（如居中块 <div class="...">），避免残留标签文本
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -87,6 +89,117 @@ function generateExcerpt() {
     .trim();
   form.excerpt = plain.slice(0, 200);
   ElMessage.success('已从正文生成摘要');
+}
+
+// ── 编辑器自定义工具栏：居中按钮 ────────────────────────────────
+// md-editor-v3 v6 机制：toolbars 中的 number 索引对应 defToolbars VNode 数组元素，
+// clone 渲染时自动注入 insert(generate)（generate 接收选中文本，返回 InsertParam）。
+// 居中标记用 class 而非 inline style：react-app 发布页 rehype-sanitize 默认 schema
+// 放行 class、不放行 style，两边渲染行为一致。
+// 注意：块级 HTML 内的 markdown 语法不会被解析，居中块内写纯文本或 HTML（如 <h2>）。
+
+const CenterToolbar = defineComponent({
+  name: 'CenterToolbar',
+  // 声明 clone 时注入的 props，避免落入 attrs 产生多余警告
+  props: {
+    insert: { type: Function, default: undefined },
+    theme: String,
+    previewTheme: String,
+    language: String,
+    codeTheme: String,
+    disabled: Boolean,
+    showToolbarName: Boolean,
+  },
+  setup(props) {
+    return () =>
+      h(
+        NormalToolbar,
+        {
+          title: '居中（块内支持 HTML）',
+          onClick: () => {
+            props.insert?.((selected: string) => ({
+              targetValue: `<div class="md-text-center">\n\n${selected || '居中内容'}\n\n</div>`,
+              select: false,
+            }));
+          },
+        },
+        {
+          // 居中图标：三条横线，中线居中
+          default: () =>
+            h('svg', { viewBox: '0 0 16 16', width: '14', height: '14' }, [
+              h('line', { x1: '3', y1: '4', x2: '13', y2: '4', stroke: 'currentColor', 'stroke-width': '2' }),
+              h('line', { x1: '5', y1: '8', x2: '11', y2: '8', stroke: 'currentColor', 'stroke-width': '2' }),
+              h('line', { x1: '2', y1: '12', x2: '14', y2: '12', stroke: 'currentColor', 'stroke-width': '2' }),
+            ]),
+        },
+      );
+  },
+});
+
+// 类型声明为 string | VNode，但运行时按数组索引取元素（源码 barRender 支持 instanceof Array）
+const defToolbars = [h(CenterToolbar)] as unknown as VNode;
+const toolbars = allToolbar.filter((t) => t !== 'github') as ToolbarNames[];
+toolbars.splice(toolbars.indexOf('title') + 1, 0, 0); // 0 = defToolbars[0]，插在标题按钮旁
+
+// ── 图片上传（编辑器 onUploadImg + 封面共用 uploadImage）──────
+
+const UPLOAD_MAX_SIZE = 10 * 1024 * 1024; // 与后端 MAX_SIZE 一致，前端先行拦截
+/** md-editor-v3 onUploadImg：顺序上传；部分失败也回调成功项（空数组 = 全部失败，不插入） */
+async function handleUploadImg(files: File[], callback: (urls: string[]) => void) {
+  const urls: string[] = [];
+
+  for (const file of files) {
+    if (file.size > UPLOAD_MAX_SIZE) {
+      ElMessage.error(`「${file.name}」超过 10MB，已跳过`);
+      continue;
+    }
+    try {
+      const { url } = await uploadImage(file);
+      urls.push(url);
+    } catch (err) {
+      // ApiError.message 即后端信封 message（中文）；401 过期时 http.ts 已触发登出
+      const msg = err instanceof Error ? err.message : '未知错误';
+      ElMessage.error(`「${file.name}」上传失败：${msg}`);
+    }
+  }
+
+  callback(urls);
+}
+
+const coverInputRef = ref<HTMLInputElement>();
+const uploadingCover = ref(false);
+
+function pickCover() {
+  coverInputRef.value?.click();
+}
+
+/** 封面图上传：本地校验后复用 uploadImage，成功回填 cover_image */
+async function onCoverPicked(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // 复位，允许再次选择同一文件
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    ElMessage.error('只允许上传图片文件');
+    return;
+  }
+  if (file.size > UPLOAD_MAX_SIZE) {
+    ElMessage.error('图片不能超过 10MB');
+    return;
+  }
+
+  uploadingCover.value = true;
+  try {
+    const { url } = await uploadImage(file);
+    form.cover_image = url;
+    ElMessage.success('封面上传成功');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '未知错误';
+    ElMessage.error(`封面上传失败：${msg}`);
+  } finally {
+    uploadingCover.value = false;
+  }
 }
 
 async function handleSubmit(status: 'draft' | 'published') {
@@ -166,7 +279,18 @@ async function handleSubmit(status: 'draft' | 'published') {
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="封面 URL">
-            <el-input v-model="form.cover_image" placeholder="https://...（可选）" />
+            <el-input v-model="form.cover_image" placeholder="https://...（可选）">
+              <template #append>
+                <el-button :loading="uploadingCover" @click="pickCover">上传</el-button>
+              </template>
+            </el-input>
+            <input
+              ref="coverInputRef"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              @change="onCoverPicked"
+            />
           </el-form-item>
         </el-col>
         <el-col :span="4">
@@ -212,7 +336,13 @@ async function handleSubmit(status: 'draft' | 'published') {
     <el-card shadow="never" class="mb-4">
       <el-form-item label="正文" prop="content" class="!mb-0">
         <div class="w-full">
-          <MdEditor v-model="form.content" :toolbars-exclude="['github']" style="height: 600px" />
+          <MdEditor
+            v-model="form.content"
+            :toolbars="toolbars"
+            :def-toolbars="defToolbars"
+            :on-upload-img="handleUploadImg"
+            style="height: 600px"
+          />
         </div>
       </el-form-item>
     </el-card>

@@ -7,9 +7,22 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+
+// 正文居中块 <div class="md-text-center"> 依赖 class 属性，defaultSchema 不放行需显式加入。
+// schema 属性键遵循 hast 风格 className（hast-util-sanitize 文档示例），同时兼容 class。
+const sanitizeSchema = {
+  ...defaultSchema,
+  attributes: {
+    ...(defaultSchema.attributes ?? {}),
+    '*': [...((defaultSchema.attributes ?? {})['*'] ?? []), 'className', 'class'],
+  },
+};
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import PostCard from '../components/blog/PostCard';
+import PostCover from '../components/blog/PostCover';
 import CommentSection from '../components/blog/CommentSection';
 import { Icon } from '../components/ui/Icon';
 import { notifyError } from '../components/ui/Notification';
@@ -199,32 +212,17 @@ export default function PostPage() {
       </header>
 
       {/* 封面图 */}
-      <div className="mb-10 rounded-xl overflow-hidden bg-linear-to-br from-(--color-primary)/20 to-purple-500/10 aspect-video flex items-center justify-center">
-        <svg viewBox="0 0 800 400" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="post-cover" x1="0" y1="0" x2="800" y2="400">
-              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#7c3aed" stopOpacity="0.1" />
-            </linearGradient>
-          </defs>
-          <rect width="800" height="400" fill="url(#post-cover)" />
-          <text
-            x="400"
-            y="215"
-            textAnchor="middle"
-            fill="var(--color-primary)"
-            fillOpacity="0.25"
-            fontSize="64"
-            fontWeight="bold"
-          >
-            {post.title.slice(0, 2)}
-          </text>
-        </svg>
-      </div>
+      <PostCover
+        variant="featured"
+        className="mb-10 rounded-xl aspect-video"
+        coverImage={post.coverImage}
+        title={post.title}
+      />
 
       {/* 文章内容 - 使用 react-markdown 渲染 */}
       <div className="prose-custom text-(--color-text) leading-relaxed text-base">
         <ReactMarkdown
+          rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
           components={{
             code({ className, children, ...props }) {
               const match = /language-(\w+)/.exec(className || '');

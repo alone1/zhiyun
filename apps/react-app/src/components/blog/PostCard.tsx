@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import PostCover from './PostCover';
 import type { BlogPost } from '../../types/blog';
 
 /**
@@ -15,36 +16,12 @@ export default function PostCard({ post }: { post: BlogPost }) {
     <article className="post-card group bg-(--color-bg) rounded-xl border border-(--color-border) overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
       {/* 封面图 */}
       <Link to={`/blog/${post.slug}`} className="block overflow-hidden">
-        <div className="post-card-image relative aspect-video bg-linear-to-br from-(--color-primary)/10 to-(--color-primary)/5 flex items-center justify-center overflow-hidden">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <svg
-              viewBox="0 0 400 225"
-              className="w-full h-full"
-              preserveAspectRatio="xMidYMid slice"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <rect width="400" height="225" rx="0" fill="url(#grad)" />
-              <defs>
-                <linearGradient id="grad" x1="0" y1="0" x2="400" y2="225">
-                  <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.15" />
-                  <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.05" />
-                </linearGradient>
-              </defs>
-              <text
-                x="200"
-                y="120"
-                textAnchor="middle"
-                fill="var(--color-primary)"
-                fillOpacity="0.3"
-                fontSize="48"
-                fontWeight="bold"
-              >
-                BLOG
-              </text>
-            </svg>
-          </div>
-
+        <PostCover
+          className="post-card-image"
+          coverImage={post.coverImage}
+          title={post.title}
+          fallbackText="BLOG"
+        >
           {/* 分类标签 */}
           <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-medium bg-(--color-primary) text-white shadow-sm">
             {post.categoryName ?? post.category}
@@ -64,7 +41,7 @@ export default function PostCard({ post }: { post: BlogPost }) {
               )}
             </span>
           )}
-        </div>
+        </PostCover>
       </Link>
 
       {/* 内容区 */}
@@ -117,31 +94,17 @@ export function FeaturedPostCard({ post }: { post: BlogPost }) {
     <article className="featured-post-card group relative bg-(--color-bg) rounded-xl border border-(--color-border) overflow-hidden transition-all duration-300 hover:shadow-lg md:grid md:grid-cols-2">
       {/* 封面图 */}
       <Link to={`/blog/${post.slug}`} className="block overflow-hidden">
-        <div className="relative h-full min-h-50 bg-linear-to-br from-(--color-primary)/20 to-purple-500/10 flex items-center justify-center overflow-hidden">
-          <svg viewBox="0 0 400 300" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
-            <rect width="400" height="300" fill="url(#grad-featured)" />
-            <defs>
-              <linearGradient id="grad-featured" x1="0" y1="0" x2="400" y2="300">
-                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#7c3aed" stopOpacity="0.1" />
-              </linearGradient>
-            </defs>
-            <text
-              x="200"
-              y="160"
-              textAnchor="middle"
-              fill="var(--color-primary)"
-              fillOpacity="0.3"
-              fontSize="56"
-              fontWeight="bold"
-            >
-              FEATURED
-            </text>
-          </svg>
+        <PostCover
+          variant="featured"
+          className="h-full min-h-50"
+          coverImage={post.coverImage}
+          title={post.title}
+          fallbackText="FEATURED"
+        >
           <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-xs font-medium bg-(--color-primary) text-white">
             精选推荐
           </span>
-        </div>
+        </PostCover>
       </Link>
 
       {/* 内容 */}

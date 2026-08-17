@@ -19,6 +19,7 @@ passlib = {version = "^1.7.4", extras = ["bcrypt"]}
 redis = "^5.2.0"
 celery = "^5.4.0"
 httpx = "^0.28.0"
+qiniu = "^7.18.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"

@@ -348,7 +348,7 @@ async def admin_list_posts(
     stmt = (
         select(BlogPost)
         .where(*conds)
-        .order_by(func.coalesce(BlogPost.updated_at, BlogPost.created_at).desc())
+        .order_by(BlogPost.featured.desc(), BlogPost.published_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
