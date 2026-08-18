@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 /** 无图时的渐变占位 SVG 配置 */
 const FALLBACKS = {
@@ -53,6 +53,9 @@ export default function PostCover({
   // SVG 的 id 不能含冒号（useId 返回形如 :r0:）
   const gradId = useId().replace(/:/g, '');
   const fallback = FALLBACKS[variant];
+  // 图片加载失败时回退到占位 SVG；coverImage 变化时重置，避免切换封面后仍显示旧的失败态
+  const [imgBroken, setImgBroken] = useState(false);
+  useEffect(() => setImgBroken(false), [coverImage]);
 
   return (
     <div
@@ -62,8 +65,13 @@ export default function PostCover({
           : 'aspect-video bg-linear-to-br from-(--color-primary)/10 to-(--color-primary)/5'
       } ${className}`}
     >
-      {coverImage ? (
-        <img src={coverImage} alt={title} className="w-full h-full object-cover" />
+      {coverImage && !imgBroken ? (
+        <img
+          src={coverImage}
+          alt={title}
+          className="w-full h-full object-cover"
+          onError={() => setImgBroken(true)}
+        />
       ) : (
         <svg
           viewBox={`0 0 ${fallback.viewBox[0]} ${fallback.viewBox[1]}`}
