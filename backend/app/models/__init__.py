@@ -6,5 +6,15 @@ SQLAlchemy ORM 模型
 from app.models.base import BaseModel
 from app.models.user import User
 from app.models.blog import BlogPost, BlogCategory, BlogTag
+from app.models.rbac import Role, Permission, RolePermission
 
-__all__ = ["BaseModel", "User", "BlogPost", "BlogCategory", "BlogTag"]
+__all__ = [
+    "BaseModel",
+    "User",
+    "BlogPost",
+    "BlogCategory",
+    "BlogTag",
+    "Role",
+    "Permission",
+    "RolePermission",
+]

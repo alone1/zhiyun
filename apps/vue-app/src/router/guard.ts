@@ -1,5 +1,5 @@
 /**
- * 路由守卫：登录态校验 + 管理员路由权限
+ * 路由守卫：登录态校验 + RBAC 权限码校验
  */
 import type { Router } from 'vue-router';
 import { ElMessage } from 'element-plus';
@@ -24,8 +24,10 @@ export function setupAuthGuard(router: Router): void {
       return { path: '/login', query: { redirect: to.fullPath } };
     }
 
-    if (to.meta.admin && !auth.isAdmin) {
-      ElMessage.warning('需要管理员权限');
+    // RBAC：meta.permissions 为 any-of 语义，未命中任一权限码则拦截
+    const need = to.meta.permissions as string[] | undefined;
+    if (need?.length && !need.some((p) => auth.hasPermission(p))) {
+      ElMessage.warning('需要相应权限');
       return { path: '/dashboard' };
     }
 

@@ -13,16 +13,32 @@ const auth = useAuthStore();
 
 const activeMenu = computed(() => route.path);
 
-const menuItems = computed(() => [
-  { path: '/dashboard', title: '仪表盘', icon: 'Odometer' },
-  { path: '/posts', title: '文章管理', icon: 'Document' },
-  ...(auth.isAdmin
-    ? [
-        { path: '/categories', title: '分类管理', icon: 'Folder' },
-        { path: '/tags', title: '标签管理', icon: 'CollectionTag' },
-      ]
-    : []),
-]);
+/** 侧边菜单按 RBAC 权限码过滤（仪表盘/文章管理登录即可见） */
+const menuItems = computed(() => {
+  const items = [
+    { path: '/dashboard', title: '仪表盘', icon: 'Odometer' },
+    { path: '/posts', title: '文章管理', icon: 'Document' },
+  ];
+  if (auth.hasPermission('blog:category:manage')) {
+    items.push({ path: '/categories', title: '分类管理', icon: 'Folder' });
+  }
+  if (auth.hasPermission('blog:tag:manage')) {
+    items.push({ path: '/tags', title: '标签管理', icon: 'CollectionTag' });
+  }
+  if (auth.hasPermission('user:read')) {
+    items.push({ path: '/users', title: '用户管理', icon: 'User' });
+  }
+  return items;
+});
+
+/** 顶栏角色标签：admin 红 / editor 橙 / viewer 灰（角色名来自 me.role_name，数据库驱动） */
+const roleTag = computed(() => {
+  const role = auth.user?.role ?? '';
+  return {
+    text: auth.user?.role_name ?? (role || '作者'),
+    type: role === 'admin' ? ('danger' as const) : role === 'editor' ? ('warning' as const) : ('info' as const),
+  };
+});
 
 async function handleLogout() {
   await auth.logout();
@@ -54,8 +70,8 @@ async function handleLogout() {
               {{ auth.user?.user_name?.charAt(0).toUpperCase() }}
             </el-avatar>
             <span class="text-sm text-gray-700">{{ auth.user?.user_name }}</span>
-            <el-tag size="small" :type="auth.isAdmin ? 'danger' : 'info'">
-              {{ auth.isAdmin ? '管理员' : '作者' }}
+            <el-tag size="small" :type="roleTag.type">
+              {{ roleTag.text }}
             </el-tag>
           </span>
           <template #dropdown>

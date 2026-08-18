@@ -2,12 +2,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import ThemeToggle from './ThemeToggle';
 import AuthModal from './AuthModal';
-import { useAuthStore } from '../../stores/authStore';
+import { useAuthStore, useHasPermission } from '../../stores/authStore';
 import { Icon, type IconName } from '../ui/Icon';
 
 /**
  * 博客顶部导航栏
+ * 登录态显示 RBAC 角色标签（角色名来自 me.role_name，数据库驱动）；
+ * editor/admin（有 blog:create）显示"管理后台"入口。
  */
+const ADMIN_URL = import.meta.env.VITE_ADMIN_URL ?? 'http://localhost:3002';
 const NAV_ITEMS = [
   { href: '/blog', label: '首页' },
   { href: '/blog/archive', label: '归档' },
@@ -27,8 +30,10 @@ export default function BlogHeader() {
   const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const userName = useAuthStore((s) => s.userName);
+  const userName = useAuthStore((s) => s.user?.user_name ?? null);
+  const user = useAuthStore((s) => s.user);
   const authStatus = useAuthStore((s) => s.status);
+  const canManage = useHasPermission('blog:create');
 
   const handleLogout = () => {
     void useAuthStore.getState().logout();
@@ -102,12 +107,28 @@ export default function BlogHeader() {
             {/* 主题切换 */}
             <ThemeToggle />
 
-            {/* 登录态：用户名 + 登出；未登录：登录按钮 */}
+            {/* 登录态：管理后台入口 + 用户名 + 角色标签 + 登出；未登录：登录按钮 */}
             {authStatus === 'authenticated' && userName ? (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
+                {canManage && (
+                  <a
+                    href={ADMIN_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2 py-1 rounded-lg text-sm text-(--color-primary) hover:bg-(--color-primary)/10 transition-colors"
+                    title="进入管理后台"
+                  >
+                    管理后台
+                  </a>
+                )}
                 <span className="hidden sm:inline text-sm font-medium text-(--color-text)">
                   {userName}
                 </span>
+                {user?.role && (
+                  <span className="rounded bg-(--color-primary)/10 px-1.5 py-0.5 text-xs text-(--color-primary)">
+                    {user.role_name || user.role}
+                  </span>
+                )}
                 <button
                   onClick={handleLogout}
                   className="p-2 rounded-lg text-(--color-muted) hover:text-(--color-text) transition-colors"

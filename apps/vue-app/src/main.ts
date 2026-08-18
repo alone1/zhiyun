@@ -21,6 +21,8 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 import App from './App.vue';
 import { routes } from './router';
 import { setupAuthGuard } from './router/guard';
+import { permissionDirective } from './directives/permission';
+import { useRbacStore } from './stores/rbac';
 
 const isQiankun = !!(window as any).__POWERED_BY_QIANKUN__;
 
@@ -45,6 +47,12 @@ function render(props: any = {}) {
   router = createRouter({ history, routes });
   setupAuthGuard(router);
   app.use(router);
+
+  // v-permission 按钮权限指令（qiankun 每次 mount 重建 app 时重新注册）
+  app.directive('permission', permissionDirective);
+
+  // RBAC 字典预取（公开接口，失败静默降级，不阻塞渲染）
+  useRbacStore().load();
 
   if (props.globalState) {
     app.provide('globalState', props.globalState);

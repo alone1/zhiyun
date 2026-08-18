@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from 'vue-router';
  * 博客管理系统路由表
  *
  * - /login 公开；其余挂在 AdminLayout 下，需登录
- * - meta.admin 的路由仅管理员可见（守卫校验）
+ * - meta.permissions 的路由需命中任一权限码（守卫校验，any-of 语义）
  */
 export const routes: RouteRecordRaw[] = [
   {
@@ -46,13 +46,19 @@ export const routes: RouteRecordRaw[] = [
         path: 'categories',
         name: 'categories',
         component: () => import('@/views/categories/CategoryManagePage.vue'),
-        meta: { title: '分类管理', admin: true },
+        meta: { title: '分类管理', permissions: ['blog:category:manage'] },
       },
       {
         path: 'tags',
         name: 'tags',
         component: () => import('@/views/tags/TagManagePage.vue'),
-        meta: { title: '标签管理', admin: true },
+        meta: { title: '标签管理', permissions: ['blog:tag:manage'] },
+      },
+      {
+        path: 'users',
+        name: 'users',
+        component: () => import('@/views/users/UserManagePage.vue'),
+        meta: { title: '用户管理', permissions: ['user:read'] },
       },
     ],
   },

@@ -123,20 +123,21 @@ async def login_user(
     if user is None or not verify_password(password, user.password_hash):
         raise ValueError("用户名或密码错误")
 
-    # 生成 Token
-    return await _issue_tokens(user.id)
+    # 生成 Token（role 进 JWT claim，供 shell/BFF 预留；后端权限恒走 DB 缓存判定）
+    return await _issue_tokens(user.id, user.role)
 
 
 # ════════════════════════════════════════════════════════
 # Token 颁发 / 轮换 / 撤销
 # ════════════════════════════════════════════════════════
 
-async def _issue_tokens(user_id: str) -> dict:
+async def _issue_tokens(user_id: str, role: str) -> dict:
     """
     生成一对新 Token 并写入 Redis。
 
     Args:
         user_id: 用户 ID (UUID)
+        role: 用户角色（写入 JWT extra claim，供 shell/BFF 预留）
 
     Returns:
         Token 响应字典
@@ -144,7 +145,9 @@ async def _issue_tokens(user_id: str) -> dict:
     redis = await get_redis()
 
     # 生成 Token
-    access_token = create_access_token(subject=user_id)
+    access_token = create_access_token(
+        subject=user_id, extra_claims={"role": role}
+    )
     refresh_token = create_refresh_token()
     token_hash = hash_token(refresh_token)
     family_id = str(uuid.uuid4())
@@ -177,11 +180,12 @@ async def _issue_tokens(user_id: str) -> dict:
     }
 
 
-async def refresh_tokens(refresh_token: str) -> dict:
+async def refresh_tokens(db: AsyncSession, refresh_token: str) -> dict:
     """
     用 Refresh Token 换取新 Token 对（轮换机制 + 复用检测）。
 
     Args:
+        db: 数据库会话（查用户角色写入新 JWT claim）
         refresh_token: 客户端提交的 refresh token
 
     Returns:
@@ -205,8 +209,13 @@ async def refresh_tokens(refresh_token: str) -> dict:
     family_id = rt_data["family_id"]
 
     # ── 情况2：正常轮换 ──
-    # 生成新 Token
-    access_token = create_access_token(subject=user_id)
+    # 生成新 Token（角色实时查库，避免 redis 中 role 过期不更新）
+    user = await db.get(User, user_id)
+    role = user.role if user is not None else None
+    access_token = create_access_token(
+        subject=user_id,
+        extra_claims={"role": role} if role else None,
+    )
     new_refresh_token = create_refresh_token()
     new_token_hash = hash_token(new_refresh_token)
 

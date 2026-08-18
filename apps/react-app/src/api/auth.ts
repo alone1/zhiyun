@@ -4,12 +4,14 @@ import {
   firstZodErrorMessage,
   loginRequestSchema,
   logoutRequestSchema,
+  meResponseSchema,
   messageResponseSchema,
   refreshRequestSchema,
   registerRequestSchema,
   registerResponseSchema,
   tokenResponseSchema,
   type LoginRequest,
+  type MeUser,
   type RegisterRequest,
   type RegisterResponse,
   type TokenPair,
@@ -22,7 +24,7 @@ import {
  */
 
 // 类型再导出（authStore 等从本文件导入）
-export type { LoginRequest, RegisterRequest, RegisterResponse, TokenPair };
+export type { LoginRequest, MeUser, RegisterRequest, RegisterResponse, TokenPair };
 
 /** 请求体发送前校验（第二道防线）：失败抛 ApiError(422)，复用现有 toast 链路 */
 function parseRequestBody<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -66,4 +68,17 @@ export function logoutApi(refresh_token: string): Promise<{ message: string }> {
     { method: 'POST', body: JSON.stringify(body) },
     messageResponseSchema,
   );
+}
+
+/**
+ * GET /auth/me：当前用户信息（含 RBAC role/permissions）。
+ * auth 模式走 401 单飞刷新；失败返回 null 不抛错——
+ * 启动恢复场景不能因 me 失败强制登出（refresh 已成功，token 有效）。
+ */
+export async function meApi(): Promise<MeUser | null> {
+  try {
+    return await apiFetch<MeUser>('/auth/me', { method: 'GET', auth: true }, meResponseSchema);
+  } catch {
+    return null;
+  }
 }

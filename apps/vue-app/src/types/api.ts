@@ -26,7 +26,28 @@ export interface TokenPair {
 export interface MeUser {
   id: string;
   user_name: string;
-  role: string; // user | admin
+  role: string; // viewer | editor | admin
+  role_name: string; // 角色中文名（roles 表）
+  /** RBAC 权限码（权威来源） */
+  permissions: string[];
+}
+
+// ── RBAC 字典（GET /rbac/meta，数据库驱动权威来源） ─────
+
+export interface RBACPermissionItem {
+  code: string;
+  name: string;
+  module: string;
+}
+
+export interface RBACRoleItem {
+  code: string;
+  name: string;
+}
+
+export interface RBACMetaData {
+  permissions: RBACPermissionItem[];
+  roles: RBACRoleItem[];
 }
 
 // ── 博客文章 ──────────────────────────────────────────
@@ -126,6 +147,31 @@ export interface TagCreatePayload {
 export interface TagUpdatePayload {
   name: string;
   color?: string | null;
+}
+
+// ── 用户管理（RBAC） ─────────────────────────────────
+
+/** GET /admin/users 列表项（AdminUserItem） */
+export interface AdminUserItem {
+  id: string;
+  user_name: string;
+  email: string | null;
+  phone: string | null;
+  role: string;
+  permissions: string[];
+  create_time: string;
+}
+
+export interface AdminUserListData {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** PATCH /admin/users/{id} 请求体（AdminUserRoleUpdate） */
+export interface AdminUserRoleUpdate {
+  role: string;
 }
 
 // ── 上传 ──────────────────────────────────────────────

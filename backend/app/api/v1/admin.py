@@ -40,8 +40,8 @@ from app.schemas.auth import MessageResponse
 from app.schemas.blog import BlogCategoryInfo, BlogListData, BlogListItem, BlogTagInfo
 from app.schemas.common import ApiResponse
 from app.services import blog_service
-from app.utils.deps import get_current_user, require_admin
-from app.utils.permissions import can_edit_post
+from app.utils.deps import get_current_user, require_permission
+from app.utils.permissions import can_edit_content, can_edit_post, is_admin
 
 router = APIRouter(prefix="/admin", tags=["管理"])
 
@@ -106,18 +106,26 @@ async def list_admin_posts(
 async def create_post(
     body: AdminPostCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permission("blog:create")),
 ):
     """
-    创建文章（任何登录用户，author 为当前用户）。
+    创建文章（editor 及以上，author 为当前用户）。
 
     - 分类/标签必须已注册，否则 400；slug 已存在 409
     - 摘要/阅读时长缺省时由正文派生
+    - 草稿锁定：非 admin 强制 status=draft（发布需 blog:publish），body 传 published 静默降级
     """
     try:
         await blog_service.validate_registry_refs(db, category=body.category, tags=body.tags)
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    # 草稿锁定：仅 admin（有 blog:publish）可创建即发布，其余角色静默降级为 draft；
+    # featured 属 publish 级策展，非 admin 同样降级为 False
+    if is_admin(current_user):
+        status, featured = body.status, body.featured
+    else:
+        status, featured = "draft", False
 
     try:
         post = await blog_service.create_post(
@@ -131,9 +139,9 @@ async def create_post(
             author_id=current_user.id,
             cover_image=body.cover_image,
             reading_time=body.reading_time,
-            featured=body.featured,
+            featured=featured,
             visibility=body.visibility,
-            status=body.status,
+            status=status,
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(e))
@@ -194,12 +202,15 @@ async def update_post(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """全量更新（编辑页提交完整表单）。仅作者本人或 admin。"""
+    """全量更新（编辑页提交完整表单）。仅作者本人或 admin；editor 受草稿锁定约束。"""
     post = await blog_service.get_post_by_id(db, post_id)
     if post is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="文章不存在")
     if not can_edit_post(post, current_user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="无权操作该文章")
+    ok, reason = can_edit_content(post, current_user, body.model_dump())
+    if not ok:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=reason)
 
     await _apply_post_update(post, body.model_dump(), db)
     await _commit(db)
@@ -219,12 +230,15 @@ async def patch_post(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """部分更新（列表页快速切换状态/精选/可见性等）。仅作者本人或 admin。"""
+    """部分更新（列表页快速切换状态/精选/可见性等）。仅作者本人或 admin；editor 受草稿锁定约束。"""
     post = await blog_service.get_post_by_id(db, post_id)
     if post is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="文章不存在")
     if not can_edit_post(post, current_user):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="无权操作该文章")
+    ok, reason = can_edit_content(post, current_user, body.model_dump(exclude_unset=True))
+    if not ok:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=reason)
 
     await _apply_post_update(post, body.model_dump(exclude_unset=True), db)
     await _commit(db)
@@ -241,14 +255,12 @@ async def patch_post(
 async def delete_post(
     post_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_permission("blog:delete")),
 ):
-    """删除文章。仅作者本人或 admin。"""
+    """删除文章。仅 admin（blog:delete）。"""
     post = await blog_service.get_post_by_id(db, post_id)
     if post is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="文章不存在")
-    if not can_edit_post(post, current_user):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="无权操作该文章")
 
     await blog_service.delete_post(db, post)
     await _commit(db)
@@ -280,7 +292,7 @@ async def list_categories(
 async def create_category(
     body: AdminCategoryCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:category:manage")),
 ):
     """创建分类（仅管理员）。slug 已存在 409。"""
     try:
@@ -312,7 +324,7 @@ async def update_category(
     slug: str,
     body: AdminCategoryUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:category:manage")),
 ):
     """更新分类展示字段（slug 不可改）。仅管理员。"""
     category = await db.get(BlogCategory, slug)
@@ -343,7 +355,7 @@ async def update_category(
 async def delete_category(
     slug: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:category:manage")),
 ):
     """删除分类（仅管理员）。仍有文章引用时 409，不做级联。"""
     category = await db.get(BlogCategory, slug)
@@ -382,7 +394,7 @@ async def list_tags(
 async def create_tag(
     body: AdminTagCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:tag:manage")),
 ):
     """创建标签（仅管理员）。slug 已存在 409。"""
     try:
@@ -402,7 +414,7 @@ async def update_tag(
     slug: str,
     body: AdminTagUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:tag:manage")),
 ):
     """更新标签展示字段（slug 不可改）。仅管理员。"""
     tag = await db.get(BlogTag, slug)
@@ -426,7 +438,7 @@ async def update_tag(
 async def delete_tag(
     slug: str,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_permission("blog:tag:manage")),
 ):
     """删除标签（仅管理员）。级联清理所有文章 tags 数组中的该 slug。"""
     tag = await db.get(BlogTag, slug)

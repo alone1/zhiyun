@@ -303,7 +303,8 @@ async function handleSubmit(status: 'draft' | 'published') {
         </el-col>
         <el-col :span="4">
           <el-form-item label="精选">
-            <el-switch v-model="form.featured" />
+            <!-- 精选属 publish 级策展，仅 admin 可见可操作（后端同样拒绝非 admin） -->
+            <el-switch v-permission="'blog:publish'" v-model="form.featured" />
           </el-form-item>
         </el-col>
         <el-col v-if="form.cover_image" :span="4">
@@ -334,7 +335,7 @@ async function handleSubmit(status: 'draft' | 'published') {
     </el-card>
 
     <el-card shadow="never" class="mb-4">
-      <el-form-item label="正文" prop="content" class="!mb-0">
+      <el-form-item label="正文" prop="content" class="mb-0!">
         <div class="w-full">
           <MdEditor
             v-model="form.content"
@@ -352,7 +353,13 @@ async function handleSubmit(status: 'draft' | 'published') {
       <el-button type="info" :loading="submitting" @click="handleSubmit('draft')">
         保存草稿
       </el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit('published')">
+      <!-- 发布需 blog:publish（仅 admin）；editor 创建的内容由后端静默落为草稿 -->
+      <el-button
+        v-permission="'blog:publish'"
+        type="primary"
+        :loading="submitting"
+        @click="handleSubmit('published')"
+      >
         发布
       </el-button>
     </div>

@@ -85,10 +85,12 @@ class MessageResponse(BaseModel):
 # ── 当前用户 ──────────────────────────────────────────
 
 class MeResponse(BaseModel):
-    """当前用户信息（管理端登录态与角色渲染）"""
+    """当前用户信息（管理端登录态与角色渲染，permissions 为 RBAC 权限码）"""
     id: str
     user_name: str
     role: str
+    role_name: str = ""  # 角色中文名（roles 表，前端角色标签直接使用）
+    permissions: list[str] = []
 
     class Config:
         from_attributes = True

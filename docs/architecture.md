@@ -223,31 +223,45 @@ Browser → Next.js BFF Route (验证Token + 权限预检)
 
 ## 6. RBAC 权限模型
 
-### 角色定义
+> 状态：**已落地**（2026-08，Alembic 迁移 003）。博客与用户管理权限码生效，project/system/ai 模块未实现故未种子。
+
+### 角色定义（严格分级）
 
 | 角色 | Slug | 描述 |
 |------|------|------|
-| 管理员 | `admin` | 完全控制权限 |
-| 编辑者 | `editor` | 内容管理权限 |
-| 访客 | `viewer` | 只读访问权限 |
+| 管理员 | `admin` | 全部权限：发布/删除/精选、分类标签管理、用户角色分配 |
+| 编辑者 | `editor` | 创建与编辑**自己的草稿**（草稿锁定：不能发布、不能触碰已发布文章） |
+| 浏览者 | `viewer` | 只读（存量 `user` 已迁移为 `viewer`） |
 
-### 权限矩阵（核心）
+### 权限矩阵（已落地）
 
 | 权限 | admin | editor | viewer |
 |------|:-----:|:------:|:------:|
 | `blog:read` | ✅ | ✅ | ✅ |
+| `blog:read:draft` | ✅ | ❌ | ❌ |
 | `blog:create` | ✅ | ✅ | ❌ |
+| `blog:update:own` | ✅ | ✅ | ❌ |
+| `blog:update:any` | ✅ | ❌ | ❌ |
 | `blog:delete` | ✅ | ❌ | ❌ |
-| `project:read` | ✅ | ✅ | ✅ |
-| `project:create` | ✅ | ✅ | ❌ |
-| `user:read` | ✅ | ❌ | ❌ |
-| `system:config` | ✅ | ❌ | ❌ |
+| `blog:publish`（发布/精选） | ✅ | ❌ | ❌ |
+| `blog:category:manage` | ✅ | ❌ | ❌ |
+| `blog:tag:manage` | ✅ | ❌ | ❌ |
+| `user:read` / `user:update:role` | ✅ | ❌ | ❌ |
+
+### 实现要点
+
+- **数据模型**：`roles` / `permissions` / `role_permissions` 三表（迁移 003 种子）；`users.role` 字符串列保留（值 = roles.code，不加 FK 兼容存量），**权限不进 JWT**（动态分配即时生效），JWT 仅带 `role` claim 供 shell/BFF 预留
+- **后端强制**：`require_permission(perm)` 依赖工厂（deps.py）+ `rbac_service` 两级 Redis 缓存（`rbac:user:{id}` TTL 300s / `rbac:role:{code}` TTL 3600s），admin 兜底超管返回全集；分配角色时 DEL 用户缓存立即生效
+- **editor 草稿锁定**：`can_edit_content` 纯函数（permissions.py）——非 admin 编辑已发布文章 403、提交 published/featured 403；创建时 status/featured 静默降级
+- **用户管理**：`GET/PATCH /admin/users`（用户列表、分配角色，禁止改自己）
+- **前端控制**：vue-app 路由守卫 `meta.permissions`（any-of）+ 菜单过滤 + `v-permission` 按钮指令（无权限移除 DOM）；react-app 登录后拉 `/auth/me` 显示角色标签与"管理后台"入口；`/auth/me` 返回 `permissions` 数组为前端权限判断的权威来源
+- **字典下放**：权限码中文名与角色名由数据库驱动——`GET /api/v1/rbac/meta`（公开）返回 permissions + roles 字典（redis 缓存 `rbac:meta`，种子/配置变更后失效）；`/auth/me` 带 `role_name`。前端不维护权限/角色常量镜像，新权限码只需更新 DB 种子
 
 ### 前端控制
 
-- **路由守卫**: Next.js Middleware 层验证 JWT + 角色
-- **组件权限**: `<PermissionGuard permission="blog:delete">` (React)
-- **指令权限**: `v-permission="'blog:delete'"` (Vue)
+- **路由守卫**: vue-app `meta.permissions`；Next.js shell Middleware（`ADMIN_ROUTES`）待 BFF 流量落地后启用，届时解码 JWT `role` claim
+- **指令权限**: `v-permission="'blog:delete'"` (Vue)；`v-permission.all` 修饰符 = 全部命中
+- **组件权限**: react-app `useHasPermission('blog:create')`
 
 ---
 

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.models.rbac import Role
 from app.models.user import User
 from app.schemas.auth import (
     RegisterRequest,
@@ -24,7 +25,7 @@ from app.schemas.auth import (
     MessageResponse,
 )
 from app.schemas.common import ApiResponse
-from app.services import auth_service
+from app.services import auth_service, rbac_service
 from app.utils.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["认证"])
@@ -114,6 +115,7 @@ async def login(
 )
 async def refresh(
     body: RefreshRequest,
+    db: AsyncSession = Depends(get_db),
 ):
     """
     使用 Refresh Token 换取新的 Access Token 和 Refresh Token。
@@ -124,7 +126,7 @@ async def refresh(
     - **refresh_token**: 当前有效的 refresh token
     """
     try:
-        result = await auth_service.refresh_tokens(body.refresh_token)
+        result = await auth_service.refresh_tokens(db, body.refresh_token)
         return ApiResponse[TokenResponse](
             code=200,
             message="Token 刷新成功",
@@ -165,14 +167,26 @@ async def logout(body: LogoutRequest):
     response_model=ApiResponse[MeResponse],
     summary="当前用户信息",
 )
-async def me(current_user: User = Depends(get_current_user)):
+async def me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """
-    返回当前登录用户的基本信息（id / user_name / role）。
+    返回当前登录用户的基本信息（id / user_name / role / role_name / permissions）。
 
-    管理端用 role 渲染管理员菜单与行级操作权限。
+    管理端用 role + permissions 渲染菜单、路由守卫与按钮级权限；
+    role_name 为角色中文名（roles 表，前端角色标签直接使用）。
     """
+    permissions = sorted(await rbac_service.get_user_permissions(db, current_user))
+    role_row = await db.get(Role, current_user.role)
     return ApiResponse[MeResponse](
         code=200,
         message="成功",
-        data=MeResponse.model_validate(current_user),
+        data=MeResponse(
+            id=current_user.id,
+            user_name=current_user.user_name,
+            role=current_user.role,
+            role_name=role_row.name if role_row else current_user.role,
+            permissions=permissions,
+        ),
     )

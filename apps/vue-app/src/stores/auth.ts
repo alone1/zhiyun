@@ -21,6 +21,13 @@ export const useAuthStore = defineStore('auth', {
 
   getters: {
     isAdmin: (state) => state.user?.role === 'admin',
+
+    /** 用户权限码列表（/auth/me permissions 权威；缺失视为无权限） */
+    userPermissions: (state): string[] => state.user?.permissions ?? [],
+
+    /** RBAC 权限判断（路由守卫/菜单/按钮指令共用） */
+    hasPermission: (state) => (perm: string) =>
+      state.user?.permissions?.includes(perm) ?? false,
   },
 
   actions: {

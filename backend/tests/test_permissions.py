@@ -1,14 +1,19 @@
 """
 博客权限判定纯函数测试（无 DB / Redis 依赖）
 
-覆盖 is_admin / can_edit_post / can_view_post 的权限矩阵，
+覆盖 is_admin / can_edit_post / can_view_post / can_edit_content 的权限矩阵，
 管理端 CRUD 落地后直接复用这些判定。
 """
 from datetime import datetime, timezone
 
 from app.models.blog import BlogPost
 from app.models.user import User
-from app.utils.permissions import is_admin, can_edit_post, can_view_post
+from app.utils.permissions import (
+    is_admin,
+    can_edit_post,
+    can_view_post,
+    can_edit_content,
+)
 
 
 def _make_user(user_id: str = "u1", role: str = "user") -> User:
@@ -116,3 +121,47 @@ def test_view_draft_hidden_from_everyone_in_list():
     assert (
         can_view_post(_make_post(status="draft"), _make_user(role="admin")) is False
     )
+
+
+# ── can_edit_content（RBAC 草稿锁定策略） ──────────────
+
+def test_edit_content_admin_any_fields_allowed():
+    post = _make_post(status="published")
+    ok, reason = can_edit_content(
+        post, _make_user(role="admin"), {"status": "published", "featured": True}
+    )
+    assert (ok, reason) == (True, None)
+
+
+def test_edit_content_editor_cannot_touch_published():
+    post = _make_post(author_id="u1", status="published")
+    ok, reason = can_edit_content(post, _make_user(user_id="u1", role="editor"), {})
+    assert ok is False
+    assert "已发布" in reason
+
+
+def test_edit_content_editor_cannot_publish_draft():
+    post = _make_post(author_id="u1", status="draft")
+    ok, reason = can_edit_content(
+        post, _make_user(user_id="u1", role="editor"), {"status": "published"}
+    )
+    assert ok is False
+    assert "blog:publish" in reason
+
+
+def test_edit_content_editor_cannot_set_featured():
+    post = _make_post(author_id="u1", status="draft")
+    ok, reason = can_edit_content(
+        post, _make_user(user_id="u1", role="editor"), {"featured": True}
+    )
+    assert ok is False
+    assert "blog:publish" in reason
+
+
+def test_edit_content_editor_can_edit_own_draft():
+    post = _make_post(author_id="u1", status="draft")
+    assert can_edit_content(
+        post,
+        _make_user(user_id="u1", role="editor"),
+        {"status": "draft", "featured": False, "title": "改标题"},
+    ) == (True, None)

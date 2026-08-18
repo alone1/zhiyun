@@ -5,7 +5,8 @@ FastAPI 依赖注入工具
 - get_current_user_payload：严格模式，返回 JWT payload
 - get_current_user：严格模式，返回 User ORM 对象（未来 CRUD 用）
 - get_optional_current_user：宽松模式，公开端点用，无效凭证视为匿名
-- require_admin：管理员权限校验
+- require_permission(perm)：权限码依赖工厂（RBAC，403 无权限）
+- require_admin：管理员权限校验（仅分类/标签写端点使用，Phase 2 后弃用）
 """
 from typing import Optional, Dict, Any
 
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import decode_token
 from app.models.user import User
+from app.services import rbac_service
 
 # Bearer Token 提取器
 security_scheme = HTTPBearer(auto_error=False)
@@ -102,6 +104,30 @@ async def get_optional_current_user(
     if not sub:
         return None
     return await db.get(User, sub)
+
+
+def require_permission(perm: str):
+    """
+    权限码依赖工厂（RBAC）：无指定权限码返回 403。
+
+    用法：`current_user: User = Depends(require_permission("blog:create"))`
+    权限经 rbac_service.get_user_permissions 解析（redis 缓存 + DB），
+    动态分配角色后即时生效（权限不进 JWT）。
+    """
+
+    async def _checker(
+        current_user: User = Depends(get_current_user),
+        db: AsyncSession = Depends(get_db),
+    ) -> User:
+        permissions = await rbac_service.get_user_permissions(db, current_user)
+        if perm not in permissions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"缺少权限：{perm}",
+            )
+        return current_user
+
+    return _checker
 
 
 async def require_admin(

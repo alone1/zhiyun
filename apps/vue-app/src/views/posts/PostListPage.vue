@@ -2,8 +2,11 @@
 /**
  * 文章管理列表：筛选 + 表格 + 行内快速操作（发布切换/精选）+ 分页
  *
- * 行权限：admin 或作者本人可编辑/删除/切换；普通作者只看自己的文章
- * （后端 admin_list_posts 严格 author_id 过滤）。
+ * RBAC 行权限（与后端 admin.py 策略一致）：
+ * - 编辑：blog:update:own 且作者本人且草稿（admin 有 update:any 全量）
+ * - 发布/转草稿/精选：blog:publish（仅 admin，按钮由 v-permission 移除）
+ * - 删除：blog:delete（仅 admin）
+ * 列表本身按角色过滤（后端 admin_list_posts：admin 全量 / 作者仅自己）。
  */
 import { onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -76,8 +79,14 @@ watch(
   },
 );
 
+/** 资源级行权限：编辑自己名下的草稿（editor）；admin 全量（update:any） */
 function canEditRow(row: PostListItem): boolean {
-  return auth.isAdmin || row.author.id === auth.user?.id;
+  if (auth.hasPermission('blog:update:any')) return true;
+  return (
+    auth.hasPermission('blog:update:own') &&
+    row.author.id === auth.user?.id &&
+    row.status === 'draft'
+  );
 }
 
 /** 内联切换精选（无权限时 disabled，由 canEditRow 保证不触发） */
@@ -163,7 +172,12 @@ onMounted(async () => {
         />
       </el-select>
       <div class="flex-1" />
-      <el-button type="primary" :icon="'Plus'" @click="router.push('/posts/create')">
+      <el-button
+        v-permission="'blog:create'"
+        type="primary"
+        :icon="'Plus'"
+        @click="router.push('/posts/create')"
+      >
         新建文章
       </el-button>
     </div>
@@ -218,13 +232,13 @@ onMounted(async () => {
       <el-table-column label="精选" width="80" align="center">
         <template #default="{ row }">
           <el-switch
+            v-permission="'blog:publish'"
             :model-value="row.featured"
-            :disabled="!canEditRow(row)"
             @change="toggleFeatured(row, $event)"
           />
         </template>
       </el-table-column>
-      <el-table-column v-if="auth.isAdmin" label="作者" width="110">
+      <el-table-column v-if="auth.hasPermission('blog:update:any')" label="作者" width="110">
         <template #default="{ row }">{{ row.author.user_name }}</template>
       </el-table-column>
       <el-table-column label="发布时间" width="150">
@@ -232,14 +246,27 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="操作" width="200" align="center" fixed="right">
         <template #default="{ row }">
-          <template v-if="canEditRow(row)">
-            <el-button size="small" text type="primary" @click="goEdit(row)">编辑</el-button>
-            <el-button size="small" text type="warning" @click="toggleStatus(row)">
-              {{ row.status === 'published' ? '转草稿' : '发布' }}
-            </el-button>
-            <el-button size="small" text type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-          <span v-else class="text-xs text-gray-400">只读</span>
+          <el-button v-if="canEditRow(row)" size="small" text type="primary" @click="goEdit(row)">
+            编辑
+          </el-button>
+          <el-button
+            v-permission="'blog:publish'"
+            size="small"
+            text
+            type="warning"
+            @click="toggleStatus(row)"
+          >
+            {{ row.status === 'published' ? '转草稿' : '发布' }}
+          </el-button>
+          <el-button
+            v-permission="'blog:delete'"
+            size="small"
+            text
+            type="danger"
+            @click="handleDelete(row)"
+          >
+            删除
+          </el-button>
         </template>
       </el-table-column>
     </el-table>

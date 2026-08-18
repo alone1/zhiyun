@@ -22,6 +22,8 @@ export interface TokenPayload {
   username: string;
   email: string;
   role: string;
+  // 注意：当前后端只在 JWT 中编码 role claim，permissions 不编码进 JWT
+  //（动态分配需即时生效），此字段仅文档预留（见 backend/app/services/rbac_service.py）
   permissions: string[];
   iat: number;
   exp: number;
@@ -104,33 +106,61 @@ export const ROLES: Record<Role, string> = {
 } as const;
 
 export const PERMISSIONS = {
-  // 博客
+  // 博客（已落地：backend/app/core/rbac.py）
   'blog:read': '查看已发布博客',
   'blog:read:draft': '查看草稿博客',
   'blog:create': '创建博客',
   'blog:update:own': '编辑自己的博客',
   'blog:update:any': '编辑所有博客',
   'blog:delete': '删除博客',
-  'blog:publish': '发布博客',
-  // 项目
+  'blog:publish': '发布/取消发布/精选',
+  'blog:category:manage': '分类管理',
+  'blog:tag:manage': '标签管理',
+  // 用户管理（已落地：user:read / user:update:role）
+  'user:read': '查看用户列表',
+  'user:update:role': '修改用户角色',
+  // 以下权限码尚未在数据库种子中启用（项目/系统/AI 模块未实现）
+  'user:create': '创建用户',
+  'user:delete': '删除用户',
   'project:read': '查看项目',
   'project:create': '创建项目',
   'project:update': '编辑项目',
   'project:delete': '删除项目',
-  // 用户管理
-  'user:read': '查看用户列表',
-  'user:create': '创建用户',
-  'user:update:role': '修改用户角色',
-  'user:delete': '删除用户',
-  // 系统
   'system:config': '修改系统配置',
   'system:log': '查看系统日志',
-  // AI
   'ai:chat': '使用AI聊天',
   'ai:agent:manage': '管理AI Agent',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
+
+/** 角色 → 权限矩阵（严格分级；镜像 backend/app/core/rbac.py ROLE_PERMISSIONS） */
+export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  viewer: ['blog:read'],
+  editor: ['blog:read', 'blog:create', 'blog:update:own'],
+  admin: [
+    'blog:read',
+    'blog:read:draft',
+    'blog:create',
+    'blog:update:own',
+    'blog:update:any',
+    'blog:delete',
+    'blog:publish',
+    'blog:category:manage',
+    'blog:tag:manage',
+    'user:read',
+    'user:update:role',
+  ],
+};
+
+/** GET /auth/me 响应（snake_case 镜像 backend/app/schemas/auth.py MeResponse） */
+export interface MeUser {
+  id: string;
+  user_name: string;
+  role: Role;
+  role_name: string; // 角色中文名（roles 表）
+  permissions: Permission[];
+}
 
 // ---- API 通用类型 ----
 export interface ApiResponse<T = unknown> {

@@ -1,5 +1,5 @@
 """
-博客种子脚本 — 幂等写入 admin 账号、分类/标签注册表与 10 篇存量文章
+博客种子脚本 — 幂等写入 admin 账号、RBAC 角色/权限、分类/标签注册表与 10 篇存量文章
 
 运行方式（在 backend 目录下）：
     python -m scripts.seed_blog
@@ -8,9 +8,12 @@
 - 幂等：按 user_name / slug 重复执行安全，不会产生重复数据
 - admin 账号：ZhiYun，密码取 ZHIYUN_ADMIN_PASSWORD（环境变量 > backend/.env > 默认值），
   已存在时只补 role="admin"，绝不重置密码
+- RBAC 种子：roles/permissions 按 PK upsert，role_permissions 全删重建（幂等自愈），
+  存量 'user' 角色防御性迁移为 'viewer'（与迁移 003 收敛，覆盖新库直接跑种子的路径）
 - 分类/标签注册表从 seed_data/blog_posts.json 同步（新增或刷新元数据），
   文章标签中未注册的孤儿 slug 会自动补进注册表（展示名取原串）
-- 文章重跑时只刷新内容字段，保留 author_id / created_at / visibility / status（管理端可能已修改）
+- 文章**只创建缺失、已存在一律不动**（管理端数据永不被种子覆盖）；
+  种子文章数据代表"新库初始化快照"，由 scripts.export_blog 从数据库导出
 """
 import asyncio
 import json
@@ -18,27 +21,40 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from pydantic_settings import BaseSettings
-from sqlalchemy import select
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import delete, select, update
 
 from app.core.database import async_session_factory
+from app.core.rbac import PERMISSIONS, ROLE_PERMISSIONS, VALID_ROLES
 from app.core.security import hash_password
 from app.models.blog import BlogCategory, BlogPost, BlogTag
+from app.models.rbac import Permission, Role, RolePermission
 from app.models.user import User
+from app.services import rbac_service
 
 SEED_DATA_PATH = Path(__file__).resolve().parent.parent / "seed_data" / "blog_posts.json"
 DEFAULT_ADMIN_PASSWORD = "zhiyun123456"
+
+# RBAC 角色元数据（与 migrations/versions/003_create_rbac_tables.py 保持一致）
+ROLE_NAMES = {"viewer": "浏览者", "editor": "编辑", "admin": "管理员"}
+ROLE_DESCRIPTIONS = {
+    "viewer": "只读用户，可浏览已发布博客",
+    "editor": "内容作者，可创建/编辑自己的草稿",
+    "admin": "全部权限，含发布/删除/分类标签管理/用户角色分配",
+}
 
 
 class SeedSettings(BaseSettings):
     """种子脚本配置（优先级与 app.core.config 一致：环境变量 > .env > 默认值）"""
 
-    ZHIYUN_ADMIN_PASSWORD: str = DEFAULT_ADMIN_PASSWORD
+    model_config = SettingsConfigDict(
+        extra="ignore",  # .env 含 QINIU_* 等上传配置，种子脚本只关心自身字段
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+    )
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = True
+    ZHIYUN_ADMIN_PASSWORD: str = DEFAULT_ADMIN_PASSWORD
 
 
 def _parse_date(value: str) -> datetime:
@@ -89,6 +105,56 @@ async def _upsert_registry_rows(db, model, rows: list[dict], what: str) -> tuple
     return created, updated
 
 
+async def _upsert_rbac(db) -> tuple[int, int, int, int]:
+    """RBAC 幂等种子，返回 (角色新增, 角色更新, 权限新增/更新, user→viewer 迁移数)。
+
+    - roles/permissions 按 PK upsert；role_permissions 全删重建（幂等且自愈）
+    - 防御性迁移：存量 'user' 角色 → 'viewer'（迁移 003 已做，此处覆盖新库路径）
+    """
+    now = datetime.now(timezone.utc)
+    created_roles = updated_roles = 0
+    for code in VALID_ROLES:
+        row = await db.get(Role, code)
+        if row is None:
+            db.add(
+                Role(
+                    code=code,
+                    name=ROLE_NAMES[code],
+                    description=ROLE_DESCRIPTIONS[code],
+                    created_at=now,
+                )
+            )
+            created_roles += 1
+        elif row.name != ROLE_NAMES[code] or row.description != ROLE_DESCRIPTIONS[code]:
+            row.name = ROLE_NAMES[code]
+            row.description = ROLE_DESCRIPTIONS[code]
+            updated_roles += 1
+
+    created_perms = 0
+    for code, meta in PERMISSIONS.items():
+        row = await db.get(Permission, code)
+        if row is None:
+            db.add(Permission(code=code, name=meta["name"], module=meta["module"]))
+            created_perms += 1
+        elif row.name != meta["name"] or row.module != meta["module"]:
+            row.name = meta["name"]
+            row.module = meta["module"]
+            created_perms += 1
+
+    # 全删重建（幂等且自愈；本轮角色映射仅由种子维护）
+    await db.execute(delete(RolePermission))
+    for role_code, perms in ROLE_PERMISSIONS.items():
+        for pc in perms:
+            db.add(RolePermission(role_code=role_code, permission_code=pc))
+
+    migrated = (
+        await db.execute(update(User).where(User.role == "user").values(role="viewer"))
+    ).rowcount
+    # 字典变更后失效 /rbac/meta 缓存（前端字典权威来源为 DB）
+    await rbac_service.invalidate_meta_cache()
+    return created_roles, updated_roles, created_perms, migrated
+
+
 async def _ensure_orphan_tags(db, tag_slugs: set[str]) -> int:
     """文章引用了但注册表不存在的标签，自动补注册（展示名取原串）。"""
     existing = {t.slug for t in (await db.execute(select(BlogTag))).scalars()}
@@ -99,53 +165,40 @@ async def _ensure_orphan_tags(db, tag_slugs: set[str]) -> int:
 
 
 async def _upsert_posts(db, admin_id: str, posts: list[dict]) -> tuple[int, int]:
-    """按 slug upsert 文章，返回 (新增数, 更新数)。重跑不覆盖管理端字段。"""
-    created = updated = 0
+    """按 slug 创建缺失文章，返回 (新增数, 不变数)。
+
+    已存在的文章一律不动（管理端数据永不被种子覆盖）——
+    种子文章数据代表"新库初始化快照"，由 scripts.export_blog 从数据库导出。
+    """
+    created = 0
     existing = {
         p.slug: p
         for p in (await db.execute(select(BlogPost))).scalars()
     }
     for data in posts:
-        post = existing.get(data["slug"])
-        if post is None:
-            db.add(
-                BlogPost(
-                    slug=data["slug"],
-                    title=data["title"],
-                    excerpt=data["excerpt"],
-                    content=data["content"],
-                    cover_image=data["cover_image"],
-                    category=data["category"],
-                    tags=data["tags"],
-                    visibility="public",
-                    status="published",
-                    author_id=admin_id,
-                    published_at=_parse_date(data["published_at"]),
-                    created_at=_parse_date(data["published_at"]),
-                    updated_at=_parse_date(data["updated_at"]) if data.get("updated_at") else None,
-                    reading_time=data["reading_time"],
-                    featured=data["featured"],
-                )
-            )
-            created += 1
+        if data["slug"] in existing:
             continue
-        # 只刷新内容字段，保留 author_id / created_at / visibility / status
-        changed = False
-        for key in ("title", "excerpt", "content", "cover_image", "category", "tags", "reading_time", "featured"):
-            if getattr(post, key) != data[key]:
-                setattr(post, key, data[key])
-                changed = True
-        new_published = _parse_date(data["published_at"])
-        if post.published_at != new_published:
-            post.published_at = new_published
-            changed = True
-        new_updated = _parse_date(data["updated_at"]) if data.get("updated_at") else None
-        if post.updated_at != new_updated:
-            post.updated_at = new_updated
-            changed = True
-        if changed:
-            updated += 1
-    return created, updated
+        db.add(
+            BlogPost(
+                slug=data["slug"],
+                title=data["title"],
+                excerpt=data["excerpt"],
+                content=data["content"],
+                cover_image=data["cover_image"],
+                category=data["category"],
+                tags=data["tags"],
+                visibility="public",
+                status="published",
+                author_id=admin_id,
+                published_at=_parse_date(data["published_at"]),
+                created_at=_parse_date(data["published_at"]),
+                updated_at=_parse_date(data["updated_at"]) if data.get("updated_at") else None,
+                reading_time=data["reading_time"],
+                featured=data["featured"],
+            )
+        )
+        created += 1
+    return created, len(posts) - created
 
 
 async def main() -> None:
@@ -167,6 +220,7 @@ async def main() -> None:
     async with async_session_factory() as db:
         try:
             admin_id, user_msg = await _upsert_admin(db, settings.ZHIYUN_ADMIN_PASSWORD, using_default)
+            r_created, r_updated, p_created, migrated = await _upsert_rbac(db)
 
             cat_created, cat_updated = await _upsert_registry_rows(db, BlogCategory, categories, "分类")
             tag_created, tag_updated = await _upsert_registry_rows(db, BlogTag, tags, "标签")
@@ -174,7 +228,7 @@ async def main() -> None:
             used_tag_slugs = {t for p in posts for t in p["tags"]}
             orphan_created = await _ensure_orphan_tags(db, used_tag_slugs)
 
-            post_created, post_updated = await _upsert_posts(db, admin_id, posts)
+            post_created, post_unchanged = await _upsert_posts(db, admin_id, posts)
 
             await db.commit()
         except Exception:
@@ -184,9 +238,10 @@ async def main() -> None:
     total_tags = len(tags) + orphan_created
     print("== 博客种子执行完成 ==")
     print(f"  {user_msg}")
+    print(f"  RBAC：角色 {r_created} 创建 / {r_updated} 更新；权限 {p_created} 新增/更新；user→viewer 迁移 {migrated} 人")
     print(f"  分类：{cat_created} 创建 / {cat_updated} 更新 / {len(categories) - cat_created - cat_updated} 不变")
     print(f"  标签：{tag_created} 创建 / {tag_updated} 更新 / {len(tags) - tag_created - tag_updated} 不变 / 孤儿补注册 {orphan_created}")
-    print(f"  文章：{post_created} 创建 / {post_updated} 更新 / {len(posts) - post_created - post_updated} 不变")
+    print(f"  文章：{post_created} 创建 / {post_unchanged} 不变（已存在不被覆盖）")
 
 
 def run() -> None:

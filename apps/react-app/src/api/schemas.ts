@@ -47,6 +47,18 @@ export const messageResponseSchema = z.object({
   message: z.string(),
 });
 
+/**
+ * GET /auth/me 响应（backend/app/schemas/auth.py MeResponse）
+ * role_name 为角色中文名（roles 表，前端角色标签直接使用）。
+ */
+export const meResponseSchema = z.object({
+  id: z.string(),
+  user_name: z.string(),
+  role: z.string(),
+  role_name: z.string().optional().default(''),
+  permissions: z.array(z.string()).optional().default([]),
+});
+
 // ── 博客响应 data（镜像 backend/app/schemas/blog.py）──
 
 export const blogAuthorSchema = z.object({
@@ -121,6 +133,7 @@ export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type TokenPair = z.infer<typeof tokenResponseSchema>;
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
+export type MeUser = z.infer<typeof meResponseSchema>;
 export type BlogListItem = z.infer<typeof blogListItemSchema>;
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 export type BlogDetail = z.infer<typeof blogDetailSchema>;
