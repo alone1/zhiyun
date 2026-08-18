@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 
@@ -222,6 +223,7 @@ export default function PostPage() {
       {/* 文章内容 - 使用 react-markdown 渲染 */}
       <div className="prose-custom text-(--color-text) leading-relaxed text-base">
         <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
           rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
           components={{
             code({ className, children, ...props }) {
