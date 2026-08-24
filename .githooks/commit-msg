@@ -1,0 +1,3 @@
+#!/bin/sh
+# 删除 Claude Code 自动追加的 Co-Authored-By trailer，避免 Claude 出现在 GitHub 贡献者列表
+sed -i.bak '/^Co-Authored-By: Claude/d' "$1" && rm -f "$1.bak"
