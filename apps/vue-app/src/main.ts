@@ -43,7 +43,7 @@ function render(props: any = {}) {
     app.component(name, component);
   }
 
-  history = createWebHistory(isQiankun ? '/vue-app' : '/');
+  history = createWebHistory(isQiankun ? '/vue-app' : '/admin');
   router = createRouter({ history, routes });
   setupAuthGuard(router);
   app.use(router);

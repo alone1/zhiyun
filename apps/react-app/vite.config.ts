@@ -17,13 +17,5 @@ export default defineConfig({
       'Access-Control-Allow-Origin': '*',
     },
   },
-  build: {
-    // qiankun 要求 UMD 格式
-    lib: {
-      entry: 'src/main.tsx',
-      name: 'reactApp',
-      formats: ['umd'],
-      fileName: () => 'react-app.js',
-    },
-  },
+  // 独立部署（无 qiankun）：标准 SPA 构建，站点根即 /
 });

@@ -1,0 +1,23 @@
+# 智云 FastAPI 生产服务（独立部署）
+# 安装：cp deploy/systemd/zhiyun-fastapi.service /etc/systemd/system/
+#       systemctl daemon-reload && systemctl enable --now zhiyun-fastapi
+# 注意：不设 EnvironmentFile——pydantic-settings 从 WorkingDirectory 下的 .env 读取，
+#       配置文件唯一来源是 /opt/zhiyun/backend/.env
+
+[Unit]
+Description=ZhiYun FastAPI (standalone)
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=zhiyun
+Group=zhiyun
+WorkingDirectory=/opt/zhiyun/backend
+ExecStart=/opt/zhiyun/backend/.venv/bin/uvicorn app.main:app --workers 2 --host 0.0.0.0 --port 8800
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

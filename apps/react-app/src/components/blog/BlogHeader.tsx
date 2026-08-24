@@ -10,12 +10,11 @@ import { Icon, type IconName } from '../ui/Icon';
  * 登录态显示 RBAC 角色标签（角色名来自 me.role_name，数据库驱动）；
  * editor/admin（有 blog:create）显示"管理后台"入口。
  */
-const ADMIN_URL = import.meta.env.VITE_ADMIN_URL ?? 'http://localhost:3002';
+const ADMIN_URL =
+  import.meta.env.VITE_ADMIN_URL ?? (import.meta.env.DEV ? 'http://localhost:3002' : '/admin/');
 const NAV_ITEMS = [
   { href: '/blog', label: '首页' },
   { href: '/blog/archive', label: '归档' },
-  { href: '/projects', label: '项目', external: true },
-  { href: '/about', label: '关于', external: true },
 ];
 
 const SOCIAL_LINKS: { name: string; href: string; icon: IconName }[] = [
@@ -57,21 +56,16 @@ export default function BlogHeader() {
           {/* 桌面导航 */}
           <nav className="hidden md:flex items-center gap-1">
             {NAV_ITEMS.map((item) => {
-              const isActive = item.external
-                ? false
-                : pathname === item.href ||
-                  (item.href !== '/blog' && pathname.startsWith(item.href));
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/blog' && pathname.startsWith(item.href));
               const linkClass = `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-(--color-primary)/10 text-(--color-primary)'
                   : 'text-(--color-muted) hover:text-(--color-text) hover:bg-gray-100 dark:hover:bg-gray-800'
               }`;
 
-              return item.external ? (
-                <a key={item.href} href={item.href} className={linkClass}>
-                  {item.label}
-                </a>
-              ) : (
+              return (
                 <Link key={item.href} to={item.href} className={linkClass}>
                   {item.label}
                 </Link>
@@ -165,26 +159,16 @@ export default function BlogHeader() {
           <div className="md:hidden border-t border-(--color-border) bg-(--color-bg)">
             <nav className="flex flex-col p-4 gap-1">
               {NAV_ITEMS.map((item) => {
-                const isActive = item.external
-                  ? false
-                  : pathname === item.href ||
-                    (item.href !== '/blog' && pathname.startsWith(item.href));
+                const isActive =
+                  pathname === item.href ||
+                  (item.href !== '/blog' && pathname.startsWith(item.href));
                 const linkClass = `px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-(--color-primary)/10 text-(--color-primary)'
                     : 'text-(--color-muted) hover:text-(--color-text)'
                 }`;
 
-                return item.external ? (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={linkClass}
-                  >
-                    {item.label}
-                  </a>
-                ) : (
+                return (
                   <Link
                     key={item.href}
                     to={item.href}

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     REFRESH_TOKEN_BYTES: int = 32  # refresh token 随机字节数
 
+    # ---- 连接池（生产 2 worker × (5+5) 上限 20 连接；开发默认 20/10 不变）----
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 10
+
     # ---- CORS ----
     CORS_ORIGINS: List[str] = [
         "http://localhost:3300",
