@@ -15,3 +15,4 @@ redis>=5.2.0,<6.0
 celery>=5.4.0,<5.5
 httpx>=0.28.0,<0.29
 qiniu>=7.18.0,<8.0
+python-multipart>=0.0.20,<0.1

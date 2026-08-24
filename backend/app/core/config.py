@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     QINIU_BUCKET_NAME: str = ""
     QINIU_DOMAIN: str = ""  # 例如 'http://your-cdn.com'，不保留末尾斜杠
 
+    # ---- 种子脚本 ----
+    # 仅首次创建 ZhiYun admin 账号时生效（scripts.seed_blog 读取），不会重置已有密码
+    ZHIYUN_ADMIN_PASSWORD: str = ""
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

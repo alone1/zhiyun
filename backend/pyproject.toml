@@ -20,6 +20,7 @@ redis = "^5.2.0"
 celery = "^5.4.0"
 httpx = "^0.28.0"
 qiniu = "^7.18.0"
+python-multipart = "^0.0.20"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3.0"
